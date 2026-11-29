@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
+import { ledgerSortKey, sameDayEventTime } from "@/lib/ledger-order";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SmsComposeDialog } from "@/components/SmsComposeDialog";
 import { buildAgencyDueSms } from "@/lib/sms";
@@ -127,6 +128,7 @@ type SrcInfo = {
   cancelled?: boolean;
   cancelReason?: string | null;
   cancelDate?: string | null;
+  updatedAt?: string | null;
 };
 
 const fmtMoney = (n: number) => `৳${Number(n || 0).toLocaleString()}`;
@@ -500,16 +502,16 @@ export function PartyLedgerPage({
     // table -> [columns to select], with a normalizer for each row.
     const specs: Record<string, { cols: string; map: (r: Record<string, unknown>) => SrcInfo }> = {
       bmet_cards: {
-        cols: "id,bmet_id,received_date,country_name,cancelled,cancel_reason,cancel_date",
-        map: (r) => ({ displayId: r.bmet_id as string, countDate: r.received_date as string, country: r.country_name as string, cancelled: Boolean(r.cancelled), cancelReason: r.cancel_reason as string, cancelDate: r.cancel_date as string }),
+        cols: "id,bmet_id,received_date,country_name,cancelled,cancel_reason,cancel_date,updated_at",
+        map: (r) => ({ displayId: r.bmet_id as string, countDate: r.received_date as string, country: r.country_name as string, cancelled: Boolean(r.cancelled), cancelReason: r.cancel_reason as string, cancelDate: r.cancel_date as string, updatedAt: r.updated_at as string }),
       },
       saudi_visas: {
-        cols: "id,saudi_id,received_date,cancelled,cancel_reason,cancel_date",
-        map: (r) => ({ displayId: r.saudi_id as string, countDate: r.received_date as string, cancelled: Boolean(r.cancelled), cancelReason: r.cancel_reason as string, cancelDate: r.cancel_date as string }),
+        cols: "id,saudi_id,received_date,cancelled,cancel_reason,cancel_date,updated_at",
+        map: (r) => ({ displayId: r.saudi_id as string, countDate: r.received_date as string, cancelled: Boolean(r.cancelled), cancelReason: r.cancel_reason as string, cancelDate: r.cancel_date as string, updatedAt: r.updated_at as string }),
       },
       kuwait_visas: {
-        cols: "id,kuwait_id,received_date,cancelled,cancel_reason,cancel_date",
-        map: (r) => ({ displayId: r.kuwait_id as string, countDate: r.received_date as string, cancelled: Boolean(r.cancelled), cancelReason: r.cancel_reason as string, cancelDate: r.cancel_date as string }),
+        cols: "id,kuwait_id,received_date,cancelled,cancel_reason,cancel_date,updated_at",
+        map: (r) => ({ displayId: r.kuwait_id as string, countDate: r.received_date as string, cancelled: Boolean(r.cancelled), cancelReason: r.cancel_reason as string, cancelDate: r.cancel_date as string, updatedAt: r.updated_at as string }),
       },
       tickets: {
         cols: "id,ticket_id,airline,entry_date,cancelled,cancel_reason,cancel_date",
@@ -1206,7 +1208,7 @@ export function PartyLedgerPage({
           cancelled: Boolean(info?.cancelled),
           cancelReason: info?.cancelReason ?? null,
           cancelDate: info?.cancelDate ?? null,
-          sortKey: `${date || "0000-00-00"}|${String(r.created_at ?? "")}`,
+          sortKey: ledgerSortKey(date, sameDayEventTime(date, r.created_at as string | null, isDeposit || isPaymentLog ? null : info?.updatedAt), String(r.ledger_id ?? "")),
         });
       }
 
@@ -1327,7 +1329,7 @@ export function PartyLedgerPage({
         cancelDate: cInfo?.cancelDate ?? null,
         // Advance/opening deposit rows can be reversed via their ledger row.
         paymentTargets: advRow && cash > 0 ? [{ ledgerRowId, amount: cash }] : undefined,
-        sortKey: `${cDate || "0000-00-00"}|${String(r.created_at ?? "")}|0`,
+        sortKey: ledgerSortKey(cDate, sameDayEventTime(cDate, r.created_at as string | null, advRow ? null : cInfo?.updatedAt), "0"),
         deltaBalance: advRow ? -cash : bill - discount,
         advanceDelta: advRow ? cash : -applied,
 
@@ -1391,7 +1393,7 @@ export function PartyLedgerPage({
         credit: 0,
         advance: 0,
         isPayment: true,
-        sortKey: `${date || "0000-00-00"}|${earliest}|1`,
+        sortKey: ledgerSortKey(date, sameDayEventTime(date, earliest || null), "1"),
         deltaBalance: -amount,
         advanceDelta: 0,
         paymentTargets: items
