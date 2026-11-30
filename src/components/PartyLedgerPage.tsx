@@ -1212,6 +1212,36 @@ export function PartyLedgerPage({
         });
       }
 
+      // 1b) Same-day order from real payment allocation (no timestamps): a bill
+      // paid by a same-day Payment sits just before that payment; other bills on
+      // a day that has a payment sit after that day's payments.
+      {
+        const payKeyById = new Map<string, Prep>();
+        for (const p of prepped) if (p.isPayment) payKeyById.set(p.id, p);
+        const payDays = new Set<string>();
+        for (const p of prepped) if (p.isPayment) payDays.add(p.date);
+        const coverPay = new Map<string, Prep>();
+        for (const r of rows) {
+          if (String(r.service_type ?? "").toUpperCase() !== "PAYMENT") continue;
+          const pay = payKeyById.get(String(r.id));
+          if (!pay) continue;
+          const det = (r as Record<string, unknown>).alloc_detail as { items?: Array<{ id?: string }> } | null;
+          for (const it of det?.items ?? []) {
+            const bid = String(it?.id ?? "");
+            if (bid && !coverPay.has(bid)) coverPay.set(bid, pay);
+          }
+        }
+        for (const p of prepped) {
+          if (p.isPayment) continue;
+          const pay = coverPay.get(p.id);
+          if (pay && pay.date === p.date) p.sortKey = `${pay.sortKey.replace(/\|[^|]*$/, "")}|0`;
+          else if (payDays.has(p.date)) p.sortKey = `${p.date}|~|${p.sortKey}`;
+        }
+        for (const p of prepped) {
+          if (p.isPayment) p.sortKey = `${p.sortKey.replace(/\|[^|]*$/, "")}|1|${p.sortKey}`;
+        }
+      }
+
       // 2) Chronological order so the running balance is meaningful.
       prepped.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 
