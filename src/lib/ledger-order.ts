@@ -16,14 +16,20 @@ const localDay = (ts: string): string => {
 
 const iso = (ts: string) => new Date(ts).toISOString();
 
-export function sameDayEventTime(
-  date: string,
-  createdAt?: string | null,
-  sourceUpdatedAt?: string | null,
-): string {
-  if (sourceUpdatedAt && localDay(sourceUpdatedAt) === date) return iso(sourceUpdatedAt);
-  if (createdAt && localDay(createdAt) === date) return iso(createdAt);
-  if (createdAt && localDay(createdAt) > date) return iso(createdAt);
+/**
+ * Time serial within one day: the earliest candidate timestamp that falls on
+ * `date` (e.g. the moment a bill was received that day). If none falls on that
+ * day, the earliest one after it (entered later, so it sorts after that day's
+ * earlier entries). Timestamps only before the day give "" (start of day).
+ */
+export function sameDayEventTime(date: string, ...candidates: Array<string | null | undefined>): string {
+  const valid = candidates
+    .filter((c): c is string => Boolean(c) && localDay(c as string) !== "")
+    .map((c) => ({ day: localDay(c), at: iso(c) }));
+  const onDay = valid.filter((v) => v.day === date).map((v) => v.at).sort();
+  if (onDay.length) return onDay[0];
+  const after = valid.filter((v) => v.day > date).map((v) => v.at).sort();
+  if (after.length) return after[0];
   return "";
 }
 
