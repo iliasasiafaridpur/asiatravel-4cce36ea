@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { DateInput } from "@/components/ui/date-input";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -47,7 +48,7 @@ const EXPENSE_CATEGORIES = ["Office", "Transport", "Food", "Stationery", "Bill",
 const RECEIVERS = ["MD Sir", "Office", "Bank Deposit", "Other"];
 const STATUS_EVENT_SOURCES = new Set(["status_event", "status_change", "status-delivery"]);
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dhakaToday();
 const isStatusEventReceipt = (r: Pick<Recv, "source" | "method">) =>
   STATUS_EVENT_SOURCES.has(String(r.source ?? "")) || String(r.method ?? "").toLowerCase() === "status";
 const cleanStatusText = (text?: string | null) => {

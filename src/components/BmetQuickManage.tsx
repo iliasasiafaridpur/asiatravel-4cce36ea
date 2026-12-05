@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -28,7 +29,7 @@ interface Props {
   onChanged: () => void | Promise<void>;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 
 const OPTIONS: { value: Mode; serial: string; title: string; sub: string; btn: string }[] = [
   {

@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { DateInput } from "@/components/ui/date-input";
 import { TripBuilder, AirlineInput } from "@/components/TripBuilder";
 import { routeOnly, tripDatesLine, tripTypeLabel } from "@/lib/trip";
@@ -95,7 +96,7 @@ interface Props {
   module: ModuleSchema;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 
 const BN_MONTHS = [
   "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",

@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -250,7 +251,7 @@ function MdPanelPage() {
       if (earlier) dueRecov += Number(r.amount || 0);
     }
     const approvedToday = allReceipts
-      .filter((r) => r.approval_status === "approved" && r.entry_date === new Date().toISOString().slice(0, 10))
+      .filter((r) => r.approval_status === "approved" && r.entry_date === dhakaToday())
       .reduce((s, r) => s + Number(r.amount || 0), 0);
     return { pendingCash, pendingCount, dueRecov, approvedToday };
   }, [filtered, allReceipts, handoverMap]);

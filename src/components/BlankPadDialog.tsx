@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function BlankPadDialog({ open, onClose }: { open: boolean; onClose: () =
   const [showTo, setShowTo] = useState(true);
   const [showSubject, setShowSubject] = useState(true);
 
-  const [dateVal, setDateVal] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [dateVal, setDateVal] = useState<string>(dhakaToday());
   const [refVal, setRefVal] = useState<string>("");
   const [toVal, setToVal] = useState<string>("");
   const [subjectVal, setSubjectVal] = useState<string>("");

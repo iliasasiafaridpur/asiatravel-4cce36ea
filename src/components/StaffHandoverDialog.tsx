@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { HandoverLedgerBook } from "@/components/HandoverLedgerBook";
 import { formatDateTime, formatDate } from "@/lib/modules";
 import { isCashMethod, isMdReceivedMethod, isVendorReceivedMethod, vendorExpenseHitsUserBalance, methodLabel, DISCOUNT_LABEL } from "@/lib/payment-methods";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dhakaToday();
 const fmt = (n: number) => `৳ ${(n || 0).toLocaleString()}`;
 
 type Receipt = {

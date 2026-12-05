@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ type PayLine = {
   newDiscount: string;
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 
 export function CombinedDueReceiveDialog({ open, onOpenChange, preselect, onDone }: {
   open: boolean;

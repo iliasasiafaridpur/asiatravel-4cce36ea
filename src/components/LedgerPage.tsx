@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { DateInput } from "@/components/ui/date-input";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,7 +90,7 @@ interface Props {
   hideCreate?: boolean;
 }
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 
 function emptyForm(mod: ModuleSchema): Record<string, unknown> {
   const f: Record<string, unknown> = {};

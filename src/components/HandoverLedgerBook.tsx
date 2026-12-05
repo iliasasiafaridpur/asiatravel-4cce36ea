@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useId, useMemo, useState } from "react";
 import { routeOnly, tripDatesLine } from "@/lib/trip";
 import { resolveHandoverPassports } from "@/lib/handover-passports";
@@ -645,7 +646,7 @@ export function HandoverLedgerInline({
       .slip { position: relative; z-index: 1; }
     ` : "";
     const wmLayer = showWm ? `<div class="pagewm"><img src="${wmLogoUrl}" alt="" /></div>` : "";
-    const docTitle = buildFileTitle("Cash_Handovers", `${chosen.length}_slips`, formatDate(new Date().toISOString().slice(0, 10)));
+    const docTitle = buildFileTitle("Cash_Handovers", `${chosen.length}_slips`, formatDate(dhakaToday()));
     const html = `<!doctype html><html><head><title>${docTitle}</title>
       <style>${SLIP_CSS}${sigCss}${wmCss}</style></head><body>${wmLayer}${sections}${sigFooter}</body></html>`;
 

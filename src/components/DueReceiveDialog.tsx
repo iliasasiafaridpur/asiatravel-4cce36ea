@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -30,7 +31,7 @@ const SERVICES = [
   { key: "other",       table: "others",       idCol: "other_id",  recvCol: "received_amount", type: "Other",      extraCol: "service_name", extraLabel: "Service", hasDelivery: true,  deliveredStatus: "Delivery", dueDeliveredStatus: "Delivery", hasCancel: false },
 ] as const;
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 
 type Service = typeof SERVICES[number];
 

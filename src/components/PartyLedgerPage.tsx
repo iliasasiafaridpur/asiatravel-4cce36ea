@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import { ledgerSortKey, sameDayEventTime } from "@/lib/ledger-order";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -134,7 +135,7 @@ type SrcInfo = {
 const fmtMoney = (n: number) => `৳${Number(n || 0).toLocaleString()}`;
 
 /** Today's date as a pure ISO (YYYY-MM-DD) string, no TZ conversion surprises. */
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => dhakaToday();
 
 /** Whole-day difference between two pure ISO dates (toISO − fromISO). */
 function daysBetween(fromISO?: string | null, toISO?: string | null): number | null {
@@ -209,7 +210,7 @@ export function PartyLedgerPage({
     amount: string;
     date: string;
     note: string;
-  }>({ vendor: "", amount: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  }>({ vendor: "", amount: "", date: dhakaToday(), note: "" });
 
 
   // Full list of parties for the dropdown search filter (top-right).
@@ -1005,7 +1006,7 @@ export function PartyLedgerPage({
     setManualForm({
       vendor: name || "",
       amount: "",
-      date: new Date().toISOString().slice(0, 10),
+      date: dhakaToday(),
       note: "",
     });
     setManualKind(k);

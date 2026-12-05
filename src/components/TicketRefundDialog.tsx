@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -20,7 +21,7 @@ import type { ModuleSchema } from "@/lib/modules";
 
 type Row = Record<string, unknown> & { id: string };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 const n = (v: unknown) => Number(v ?? 0) || 0;
 /** Show empty string instead of a sticky leading 0 in number inputs. */
 const blank = (v: number) => (v ? String(v) : "");

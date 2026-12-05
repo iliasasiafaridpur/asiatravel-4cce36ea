@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -65,7 +66,7 @@ export async function settleVendorBillByBooking(
         .update({
           paid_amount: Number(bill.paid_amount ?? 0) + ownApply,
           payment_method: "Vendor Received",
-          payment_date: paymentDate ?? new Date().toISOString().slice(0, 10),
+          payment_date: paymentDate ?? dhakaToday(),
           received_by: userId,
         } as never)
         .eq("id", bill.id as never);
@@ -93,7 +94,7 @@ export async function settleVendorBillByBooking(
       } catch {
         advId = "";
       }
-      const today = paymentDate ?? new Date().toISOString().slice(0, 10);
+      const today = paymentDate ?? dhakaToday();
       const payload: Record<string, unknown> = {
         ledger_id: advId || `VDL-${Date.now()}`,
         entry_date: today,

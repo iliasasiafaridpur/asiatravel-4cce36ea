@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { routeOnly, tripDatesLine } from "@/lib/trip";
 import { resolveHandoverPassports } from "@/lib/handover-passports";
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/my-handover")({
   component: MyHandoverPage,
 });
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dhakaToday();
 const fmt = (n: number) => `৳ ${(n || 0).toLocaleString()}`;
 
 type SvcDetail = {

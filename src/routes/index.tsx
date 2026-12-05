@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -295,7 +296,7 @@ function DashboardPage() {
         fetchAllRows(() => supabase.from("cash_expenses").select("amount,entry_date,category,linked_source_table").eq("spent_by", user!.id).order("created_at", { ascending: true })),
         fetchAllRows(() => supabase.from("cash_handovers").select("amount,status").eq("from_user", user!.id).order("created_at", { ascending: true })),
       ]);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = dhakaToday();
       const receipts = (recv.data ?? []) as Array<{ amount: number; entry_date: string; approval_status: string; source: string | null; method: string | null; handover_id: string | null }>;
       const expenses = (exp.data ?? []) as Array<{ amount: number; entry_date: string; category: string | null; linked_source_table: string | null }>;
       const handovers = (hand.data ?? []) as Array<{ amount: number; status: string | null }>;

@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -16,7 +17,7 @@ import { resilientInsert, resilientUpdate, isNetworkError } from "@/lib/offline-
 import { DUE_RECEIVE_METHODS, isMdReceivedMethod, isVendorReceivedMethod } from "@/lib/payment-methods";
 import { settleVendorBillByBooking } from "@/lib/vendor-settle";
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 
 export interface ExtraDuePreselect {
   /** parent service table — e.g. "tickets" / "bmet_cards" / ... */

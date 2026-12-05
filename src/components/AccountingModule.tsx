@@ -6,6 +6,7 @@
 //       type text check (type in ('received','expense','handover')),
 //       amount numeric, category text, description text, created_at timestamptz default now())
 
+import { dhakaToday } from "@/lib/today";
 import { DateInput } from "@/components/ui/date-input";
 import { PageWatermark } from "@/components/PageWatermark";
 import { useEffect, useMemo, useState } from "react";
@@ -66,7 +67,7 @@ const EXPENSE_CATEGORIES = ["Marketing", "Salary", "Rent", "Office Supplies", "O
 
 const LS_USERS = "acct_module_users_v1";
 const LS_TX = "acct_module_tx_v1";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dhakaToday();
 const uid = () =>
   globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const fmt = (n: number) => `৳ ${Number(n || 0).toLocaleString()}`;

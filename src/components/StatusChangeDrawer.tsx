@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ReceiptDialog, type ReceiptInfo } from "@/components/ReceiptDialog";
@@ -27,7 +28,7 @@ import { settleVendorBillByBooking } from "@/lib/vendor-settle";
 const STATUS_EVENT_SOURCES = new Set(["status_event", "status_change", "status-delivery"]);
 
 const DEFAULT_STATUS_ORDER = ["NEW", "File Process", "Card Ready", "Pending Delivery", "Delivered"];
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 const eq = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const cleanStatusText = (text?: string | null) => String(text ?? "").replace(/^\s*status\s*:\s*/i, "").trim();
 

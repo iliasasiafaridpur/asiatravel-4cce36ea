@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ interface Props {
   idColumn: string;
 }
 
-const currentMonth = () => new Date().toISOString().slice(0, 7); // YYYY-MM
+const currentMonth = () => dhakaToday().slice(0, 7); // YYYY-MM
 
 const COLS: { key: string; label: string; date?: boolean; num?: boolean }[] = [
   { key: "__id", label: "ID" },
@@ -118,7 +119,7 @@ export function BmetMonthlyPrint({ rows, idColumn }: Props) {
       </style></head><body>
       <h1>BMET Card — ${esc(monthLabel)}</h1>
       <div class="sub">মাসিক তালিকা · মোট ${list.length} টি${cancelledCount ? ` (এর মধ্যে ${cancelledCount} টি বাতিল)` : ""}</div>
-      <div class="meta">প্রিন্ট তারিখ: ${esc(formatDate(new Date().toISOString().slice(0, 10)))}</div>
+      <div class="meta">প্রিন্ট তারিখ: ${esc(formatDate(dhakaToday()))}</div>
       <table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
       <div class="foot"><span>মোট ${list.length} টি${cancelledCount ? ` · বাতিল ${cancelledCount} টি` : ""}</span><span>মোট Price: ৳${totalPrice.toLocaleString()}</span></div>
       </body></html>`;

@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { parseTrip, prettyTrip } from "@/lib/trip";
 import { DateInput } from "@/components/ui/date-input";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -174,9 +175,9 @@ function InvoicePage() {
   const [allEntries, setAllEntries] = useState<ServiceEntry[]>([]);
 
   const [invoiceNo, setInvoiceNo] = useState<string>(
-    "INV-" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "-" + Math.floor(Math.random() * 900 + 100),
+    "INV-" + dhakaToday().replace(/-/g, "") + "-" + Math.floor(Math.random() * 900 + 100),
   );
-  const [invoiceDate, setInvoiceDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [invoiceDate, setInvoiceDate] = useState<string>(dhakaToday());
 
   const [bill, setBill] = useState({ name: "", passport: "", nationality: "Bangladeshi", mobile: "" });
   const [items, setItems] = useState<InvoiceItem[]>(() => [blankItem("tickets")]);

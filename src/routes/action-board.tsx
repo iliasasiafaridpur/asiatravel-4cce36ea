@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { SERVICE_CATEGORIES, moduleByKey } from "@/lib/modules";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/action-board")({
   component: ActionBoardPage,
 });
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => dhakaToday();
 const EXTRA_SERVICE_MODULES = ["tickets", "bmet", "saudi-visa", "kuwait-visa", "other"];
 const RECV_META: Record<string, { recvCol: string; serviceType: string }> = {
   tickets: { recvCol: "received", serviceType: "Ticket" },

@@ -1,3 +1,4 @@
+import { dhakaToday } from "@/lib/today";
 import { useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,7 @@ export function AirlinesPadDialog({ open, onClose }: { open: boolean; onClose: (
   const [q, setQ] = useState("");
 
   const [refVal, setRefVal] = useState("");
-  const [dateVal, setDateVal] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [dateVal, setDateVal] = useState<string>(dhakaToday());
   const [toVal, setToVal] = useState("");
   const [subjectVal, setSubjectVal] = useState("");
   const [bodyVal, setBodyVal] = useState("");
@@ -80,7 +81,7 @@ export function AirlinesPadDialog({ open, onClose }: { open: boolean; onClose: (
 
   const resetBody = () => {
     setRefVal("");
-    setDateVal(new Date().toISOString().slice(0, 10));
+    setDateVal(dhakaToday());
     setToVal("");
     setSubjectVal("");
     setBodyVal("");
