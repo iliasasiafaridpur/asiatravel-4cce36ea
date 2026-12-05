@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { User, KeyRound, Trash2, RefreshCw, Phone, Briefcase, Mail } from "lucide-react";
+import { User, KeyRound, Trash2, RefreshCw, Phone, Briefcase } from "lucide-react";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings — Asia Travel" }] }),
@@ -17,7 +17,6 @@ function SettingsPage() {
   const [fullName, setFullName] = useState("");
   const [mobile, setMobile] = useState("");
   const [designation, setDesignation] = useState("");
-  const [notifyEmail, setNotifyEmail] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -27,13 +26,12 @@ function SettingsPage() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       const uid = session?.user?.id;
       if (!uid) return;
-      supabase.from("profiles").select("full_name,mobile,designation,notify_email").eq("user_id", uid).maybeSingle()
+      supabase.from("profiles").select("full_name,mobile,designation").eq("user_id", uid).maybeSingle()
         .then(({ data }) => {
-          const p = (data ?? {}) as { full_name?: string; mobile?: string; designation?: string; notify_email?: string };
+          const p = (data ?? {}) as { full_name?: string; mobile?: string; designation?: string };
           setFullName(p.full_name ?? "");
           setMobile(p.mobile ?? "");
           setDesignation(p.designation ?? "");
-          setNotifyEmail(p.notify_email ?? "");
         });
     });
   }, []);
@@ -44,14 +42,8 @@ function SettingsPage() {
     const { data: { session } } = await supabase.auth.getSession();
     const uid = session?.user?.id;
     if (!uid) { setSavingProfile(false); return; }
-    const email = notifyEmail.trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setSavingProfile(false);
-      toast.error("সঠিক ইমেইল ঠিকানা দিন");
-      return;
-    }
     const { error } = await supabase.from("profiles")
-      .update({ full_name: fullName, mobile, designation, notify_email: email || null }).eq("user_id", uid);
+      .update({ full_name: fullName, mobile, designation }).eq("user_id", uid);
     setSavingProfile(false);
     if (error) toast.error("সেইভ ব্যর্থ"); else toast.success("প্রোফাইল আপডেটেড");
   };
@@ -111,18 +103,6 @@ function SettingsPage() {
             <div className="space-y-1 sm:col-span-2">
               <Label className="flex items-center gap-1"><Briefcase className="h-3.5 w-3.5" /> পদবি</Label>
               <Input value={designation} onChange={(e) => setDesignation(e.target.value)} />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label className="flex items-center gap-1"><Mail className="h-3.5 w-3.5" /> ইমেইল ঠিকানা (Gmail)</Label>
-              <Input
-                type="email"
-                value={notifyEmail}
-                onChange={(e) => setNotifyEmail(e.target.value)}
-                placeholder="example@gmail.com"
-              />
-              <p className="text-xs text-muted-foreground">
-                Cash handover ও নোটিফিকেশন এই ইমেইলে পাঠানো হবে।
-              </p>
             </div>
             <div className="sm:col-span-2 flex justify-end">
               <Button type="submit" disabled={savingProfile}>{savingProfile ? "Saving…" : "Save Profile"}</Button>

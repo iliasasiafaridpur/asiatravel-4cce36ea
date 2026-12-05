@@ -11,11 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/date-input";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentUser, displayName } from "@/hooks/useCurrentUser";
-import { useServerFn } from "@tanstack/react-start";
-import { sendGmail } from "@/lib/send-email.functions";
 import { toast } from "sonner";
 import {
-  Lock, AlertTriangle, TrendingUp, TrendingDown, Wallet, HandCoins, BookOpen, Mail,
+  Lock, AlertTriangle, TrendingUp, TrendingDown, Wallet, HandCoins, BookOpen,
 } from "lucide-react";
 import { formatDateTime, formatDate, isAdvancePayment } from "@/lib/modules";
 import { HandoverLedgerInline } from "@/components/HandoverLedgerBook";
@@ -329,10 +327,7 @@ function MyHandoverPage() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
-  const [mdEmail, setMdEmail] = useState("");
   const [recByService, setRecByService] = useState<Record<string, Receipt[]>>({});
-  const [sendingEmail, setSendingEmail] = useState(false);
-  const sendEmailFn = useServerFn(sendGmail);
   // ---- Balance Note (Submit to MD-এর Remarks-এ) ----
   const [balanceNoteOn, setBalanceNoteOn] = useState(false);
   const [openingBalOn, setOpeningBalOn] = useState(false);
@@ -449,7 +444,6 @@ function MyHandoverPage() {
         }
 
         if (cancelled) return;
-        setMdEmail("");
         setRecByService(byService);
         setTotalAgents(totalAgentSet);
         setReceipts(withoutTotalAgencyStatusRows(recs, totalAgentSet));
@@ -458,7 +452,7 @@ function MyHandoverPage() {
         return;
       }
 
-      const [r, e, md, ag] = await Promise.all([
+      const [r, e, ag] = await Promise.all([
         supabase
           .from("payment_receipts")
           .select("id,receipt_id,amount,passenger_name,entry_date,created_at,service_table,service_row_id,service_type,method,source,remarks")
@@ -479,11 +473,6 @@ function MyHandoverPage() {
           .order("entry_date", { ascending: false })
           .order("created_at", { ascending: false }),
         supabase
-          .from("profiles")
-          .select("notify_email,role")
-          .in("role", ["md", "admin"])
-          .not("notify_email", "is", null),
-        supabase
           .from("agents")
           .select("name,settle_mode")
           .eq("settle_mode", "total"),
@@ -491,9 +480,6 @@ function MyHandoverPage() {
       if (cancelled) return;
       if (r.error) toast.error(r.error.message);
       if (e.error) toast.error(e.error.message);
-      const mdRows = ((md?.data ?? []) as Array<{ notify_email?: string | null; role?: string | null }>);
-      const pick = mdRows.find((p) => p.role === "md") ?? mdRows[0];
-      setMdEmail((pick?.notify_email ?? "").trim());
       const recs = ((r.data ?? []) as unknown) as Receipt[];
 
       // Enrich each receipt with full service/financial info from its underlying service row.
@@ -772,243 +758,13 @@ function MyHandoverPage() {
   }, [visibleReceipts, totalAgents]);
 
 
-  const buildReportHtml = (acceptToken?: string) => {
-    const money = (n: number) => `৳&nbsp;${(Number(n) || 0).toLocaleString()}`;
-    // Security: the email link only OPENS the software. Approval happens
-    // inside the app after the MD logs in with their own ID + password.
-    // No public token auto-approve (that would let anyone with the link approve).
-    const acceptUrl = acceptToken
-      ? `https://asiatravel.lovable.app/api/public/handover-accept?t=${encodeURIComponent(acceptToken)}`
-      : "https://asiatravel.lovable.app/md-panel";
-    const now = Date.now();
-    const batchIds = new Set(receipts.map((r) => r.id));
-    const cashReceipts = totalReceived;
-    const mdReceipts = totalMdReceived;
-    const vendorReceipts = totalVendorReceived;
-
-    // Email layout mirrors the Accounts PRINT page: a clean white A4-style
-    // document with a real data table (not dark cards). All handover info is
-    // kept; only the visual arrangement matches the print sheet.
-    const incomeRows = incomeItems
-      .map((it, i) => {
-        if (it.kind === "agency") {
-          const vendorRecv = it.cat === "vendor";
-          const mdRecv = it.cat === "md";
-          const thisCell = vendorRecv
-            ? `<span class="vendor">(Vendor) ${money(it.amount)}</span>`
-            : `<span class="${mdRecv ? "hand" : "in"}">${mdRecv ? "(MD) " : "+ "}${money(it.amount)}</span>`;
-          return `<tr class="row-tint-${i % 4}">
-  <td class="num">${i + 1}</td>
-  <td>—</td>
-  <td class="wrap"><b>${it.agency}</b><div class="sub">🏢 এজেন্সি (মোটের উপর) · ${it.count} পেমেন্ট</div></td>
-  <td class="wrap">এজেন্সি পেমেন্ট</td>
-  <td class="wrap">—</td>
-  <td class="num"></td>
-  <td class="num"></td>
-  <td class="num">${thisCell}</td>
-  <td class="num"></td>
-</tr>`;
-        }
-        const r = it.r;
-        const info = r.svc ?? {};
-        const sk = serviceKey(r);
-        const allForSvc = sk ? (recByService[sk] ?? []) : [];
-        const past = allForSvc.filter((x) => !batchIds.has(x.id) && new Date(x.created_at ?? r.entry_date).getTime() < now);
-        const previousPaid = past.reduce((s, x) => s + Number(x.amount || 0), 0);
-        const lastPast = past.length
-          ? past.reduce((a, b) => (new Date(a.created_at ?? "").getTime() > new Date(b.created_at ?? "").getTime() ? a : b))
-          : null;
-        const bill = Number(info.bill ?? 0);
-        const discount = Number(info.discount ?? 0);
-        const dueAfterThis = bill > 0 ? Math.max(0, bill - (previousPaid + Number(r.amount || 0)) - discount) : 0;
-        const statusEvt = isStatusEvent(r);
-        const mdRecv = isMdReceivedMethod(r.method) && !statusEvt;
-        const vendorRecv = isVendorReceivedMethod(r.method) && !statusEvt;
-
-        const tbl = r.service_table ?? "";
-        const svcTitle = info.service_name || cleanSvcType(r.service_type) || TABLE_LABELS[tbl] || "Service";
-        const region = [
-          info.country || "",
-          [info.airline, tripDatesLine(info.route, info.flight_date)].filter(Boolean).join(" · "),
-          routeOnly(info.route),
-        ].filter(Boolean).join(" · ");
-
-        const billCell = bill > 0
-          ? `${money(bill)}${discount > 0 ? `<div class="sub">− ${money(discount)} ${DISCOUNT_LABEL}</div>` : ""}`
-          : "";
-        const prevCell = previousPaid > 0
-          ? `${money(previousPaid)}${lastPast ? `<div class="sub">${formatDate(lastPast.entry_date)}${past.length > 1 ? ` +${past.length - 1}` : ""}</div>` : ""}`
-          : "";
-        const thisCell = statusEvt
-          ? `<span class="hand">📦 ${cleanStatusText(r.remarks)}</span>`
-          : vendorRecv
-          ? `<span class="vendor">(Vendor) ${money(r.amount || 0)}</span><div class="sub">Vendor Rece</div>`
-          : `<span class="${mdRecv ? "hand" : "in"}">${mdRecv ? "(MD) " : "+ "}${money(r.amount || 0)}</span>${mdRecv ? `<div class="sub">MD · ${methodLabel(r.method)}</div>` : ""}`;
-        const dueCell = bill > 0
-          ? (dueAfterThis <= 0.005 ? `<span class="paid">✓ পরিশোধিত</span>` : `<span class="due">${money(dueAfterThis)}</span>`)
-          : "";
-        const vendorLine = info.vendor
-          ? `<div class="sub">ভেন্ডর: ${info.vendor}${Number(info.vendor_price ?? 0) > 0 ? ` · ${Math.round(Number(info.vendor_price)).toLocaleString()}` : ""}</div>`
-          : "";
-
-        return `<tr class="row-tint-${i % 4}">
-  <td class="num">${i + 1}</td>
-  <td>${formatDate(r.entry_date)}${r.receipt_id ? `<div class="sub mono">${r.receipt_id}</div>` : ""}</td>
-  <td class="wrap"><b>${r.passenger_name || "—"}</b><div class="sub">👤 ${info.agent || "Self"}${info.passport ? ` · 🛂 ${info.passport}` : ""}</div></td>
-  <td class="wrap">${svcTitle}${!statusEvt && r.method && !mdRecv && !vendorRecv ? `<div class="sub">${methodLabel(r.method)}</div>` : ""}</td>
-  <td class="wrap">${region || "—"}${vendorLine}</td>
-  <td class="num">${billCell}</td>
-  <td class="num">${prevCell}</td>
-  <td class="num">${thisCell}</td>
-  <td class="num">${dueCell}</td>
-</tr>`;
-      })
-      .join("");
-
-    const expenseRows = expenses
-      .map((e, i) => `<tr class="row-tint-${i % 4}">
-  <td class="num">${i + 1}</td>
-  <td>${formatDate(e.entry_date)}</td>
-  <td class="wrap"><b>${e.category || "—"}</b></td>
-  <td class="wrap" colspan="4">${e.purpose || ""}</td>
-  <td class="num out">− ${money(e.amount || 0)}</td>
-  <td></td>
-</tr>`)
-      .join("");
-
-    const headTime = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-
-    return `<!doctype html><html lang="bn"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ক্যাশ হ্যান্ডওভার রিপোর্ট- এশিয়া ট্যুরস্ এন্ড ট্রাভেলস্</title>
-<style>
-  body{font-family:'Noto Sans Bengali','Segoe UI',Arial,sans-serif;margin:0;padding:16px;background:#eef1f5;color:#111;font-size:13px;-webkit-text-size-adjust:100%}
-  .sheet{max-width:900px;margin:0 auto;background:#fff;border:1px solid #ddd;border-radius:6px;padding:18px 20px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
-  h1{margin:0 0 2px;font-size:18px;color:#111;text-align:center}
-  .sub-title{text-align:center;color:#555;font-size:12px;margin-bottom:4px}
-  .badge{display:block;text-align:center;margin:8px 0 12px}
-  .badge span{display:inline-block;background:#fff7e6;color:#b45309;border:1px solid #f0c97a;border-radius:999px;padding:3px 14px;font-size:11.5px;font-weight:700}
-  .meta{color:#555;font-size:11.5px;margin-bottom:10px;line-height:1.7;border-top:1px solid #eee;border-bottom:1px solid #eee;padding:8px 0}
-  .meta b{color:#111}
-  .summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;font-size:12px;font-weight:700}
-  .summary div{padding:6px 10px;border:1px solid #e2e2e2;border-radius:6px;flex:1;min-width:120px;background:#fafafa}
-  .summary .lbl{display:block;font-weight:600;color:#666;font-size:10.5px;margin-bottom:2px}
-  .sec{font-size:13px;font-weight:700;color:#111;margin:14px 0 6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
-  .sec .amt{font-size:11.5px;color:#666;font-weight:600}
-  table{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:auto}
-  th,td{border-bottom:1px solid #eaeaea;padding:5px 6px;text-align:left;vertical-align:top;line-height:1.4}
-  th{background:#f5f5f5;font-weight:600;font-size:11px;color:#333}
-  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  td.wrap,th.wrap{white-space:normal;word-break:break-word}
-  .sub{color:#777;font-size:10px;margin-top:2px;font-weight:400}
-  .mono{font-family:'Courier New',monospace}
-  .in{color:#059669;font-weight:700}.out{color:#b45309;font-weight:700}.hand{color:#0284c7;font-weight:700}.vendor{color:#ea580c;font-weight:700}
-  .due{color:#b91c1c;font-weight:700}.paid{color:#059669;font-weight:700}
-  tfoot td{font-weight:700;background:#fafafa;border-top:2px solid #ddd}
-  .empty{padding:14px;text-align:center;color:#999}
-  .foot{margin-top:14px;border-top:2px solid #ddd;padding-top:10px;font-size:12.5px}
-  .totalrow{display:flex;justify-content:space-between;padding:3px 0}
-  .totalrow.big{font-size:15px;font-weight:800;border-top:1px dashed #ccc;margin-top:4px;padding-top:6px}
-  .note{margin-top:8px;font-size:11.5px;color:#555}
-</style></head><body>
-<div class="sheet">
-  <h1>এশিয়া ট্যুরস্ এন্ড ট্রাভেলস্</h1>
-  <div class="sub-title">ক্যাশ হ্যান্ডওভার রিপোর্ট · ক্লোজিং তারিখ ${formatDate(closingDate)}</div>
-  <div class="badge"><span>⏳ এমডিকে পাঠানো হয়েছে — অপেক্ষমান</span></div>
-  <div class="meta">
-    📅 তারিখ: <b>${formatDate(closingDate)}</b> · সময়: <b>${headTime}</b><br>
-    👤 প্রেরক: <b>${displayName(profile, user)}</b> · 👥 গ্রহীতা: <b>Kaium Khan (MD)</b>
-  </div>
-  <div class="summary">
-    <div><span class="lbl">নগদ আয়</span><span class="in">${money(cashReceipts)}</span></div>
-    ${mdReceipts > 0 ? `<div><span class="lbl">MD রিসিভ</span><span class="hand">${money(mdReceipts)}</span></div>` : ""}
-    ${vendorReceipts > 0 ? `<div><span class="lbl">Vendor Rece</span><span class="vendor">${money(vendorReceipts)}</span></div>` : ""}
-    ${totalExpense > 0 ? `<div><span class="lbl">খরচ</span><span class="out">− ${money(totalExpense)}</span></div>` : ""}
-    <div><span class="lbl">জমা (Declared)</span><span>${money(declared)}</span></div>
-    <div><span class="lbl">Variance</span><span class="${variance >= 0 ? "in" : "out"}">${variance >= 0 ? "+" : ""}${money(variance)}</span></div>
-  </div>
-
-  <div class="sec"><span>🧾 আয় / জমার বিবরণ — ${incomeItems.length} টি</span><span class="amt">নগদ: ${money(cashReceipts)}${mdReceipts > 0 ? ` · MD: ${money(mdReceipts)}` : ""}${vendorReceipts > 0 ? ` · Vendor: ${money(vendorReceipts)}` : ""}</span></div>
-  ${incomeRows ? `<table>
-    <thead><tr>
-      <th class="num">#</th><th>তারিখ</th><th>কাস্টমার</th><th>সার্ভিস</th><th>দেশ/রোড</th>
-      <th class="num">মোট বিল</th><th class="num">পূর্বের জমা</th><th class="num">এই বারের জমা</th><th class="num">বাকি</th>
-    </tr></thead>
-    <tbody>${incomeRows}</tbody>
-  </table>` : `<div class="empty">কোনো passenger receipt নেই</div>`}
-
-  ${expenseRows ? `<div class="sec"><span>💸 খরচের বিবরণ — ${expenses.length} টি</span><span class="amt">মোট: ${money(totalExpense)}</span></div>
-  <table>
-    <thead><tr>
-      <th class="num">#</th><th>তারিখ</th><th>খাত</th><th>বিবরণ</th><th class="num">খরচ</th><th></th>
-    </tr></thead>
-    <tbody>${expenseRows}</tbody>
-  </table>` : ""}
-
-  <div class="foot">
-    <div class="totalrow"><span>নগদ আয়</span><b class="in">${money(cashReceipts)}</b></div>
-    ${mdReceipts > 0 ? `<div class="totalrow"><span>MD রিসিভ</span><b class="hand">${money(mdReceipts)}</b></div>` : ""}
-    ${vendorReceipts > 0 ? `<div class="totalrow"><span>Vendor Rece</span><b class="vendor">${money(vendorReceipts)}</b></div>` : ""}
-    ${totalExpense > 0 ? `<div class="totalrow"><span>খরচ</span><b class="out">− ${money(totalExpense)}</b></div>` : ""}
-    <div class="totalrow big" style="display:flex;align-items:center;gap:10px;justify-content:flex-start">
-      <span>জমা (Declared)</span>
-      <b>${money(declared)}</b>
-      ${acceptUrl ? `<a href="${acceptUrl}" target="_blank" rel="noopener" style="margin-left:auto;display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:9px 18px;border-radius:8px;box-shadow:0 2px 6px rgba(15,23,42,.3)">🔐 সফটওয়্যারে গিয়ে অনুমোদন করুন</a>` : ""}
-    </div>
-    <div class="totalrow"><span>Variance</span><b class="${variance >= 0 ? "in" : "out"}">${variance >= 0 ? "+" : ""}${money(variance)}</b></div>
-    ${finalRemarks ? `<div class="note">📝 মন্তব্য: ${finalRemarks.replace(/\n/g, "<br>")}</div>` : ""}
-    ${acceptUrl ? `<div class="note" style="font-size:10.5px;color:#777">🔐 নিরাপত্তার জন্য অনুমোদন শুধুমাত্র MD/Owner আইডি থেকে সম্ভব। বাটনে ক্লিক করে মোবাইল ও পাসওয়ার্ড দিয়ে লগইন করার পর সফটওয়্যারে গিয়ে অনুমোদন করুন।</div>` : ""}
-  </div>
-
-  <div style="margin-top:16px;padding:14px 16px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;font-size:12.5px;line-height:1.85;color:#374151">
-    <div style="font-weight:800;color:#065f46;margin-bottom:6px">🙏 প্রিয় মহোদয়,</div>
-    <div style="margin-bottom:8px">এই হিসাবটি আপনার কাছে স্বচ্ছভাবে উপস্থাপন করা হলো। টাকা বুঝে পাওয়ার পর অনুগ্রহ করে <b>সফটওয়্যারে লগইন করে</b> অনুমোদন করুন —</div>
-    <div style="margin-bottom:6px">🔐 শুধুমাত্র আপনার (MD/Owner) আইডি থেকেই এই অনুমোদন করা যাবে — অন্য কেউ পারবে না, যা আপনার টাকার নিরাপত্তা নিশ্চিত করে।</div>
-    <div style="margin-bottom:6px">📲 উপরের বাটনে অথবা নিচের বাটনে ক্লিক করে <b>Travel Manager</b> সফটওয়্যারে আপনার মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে <a href="https://asiatravel.lovable.app/" target="_blank" rel="noopener" style="color:#059669;font-weight:700;text-decoration:underline">লগইন</a> করুন এবং সেখান থেকেই অনুমোদন করুন।</div>
-    <div style="margin-bottom:10px">📊 সফটওয়্যারে লগইন করলে আপনি আপনার প্রতিষ্ঠানের সকল আয়-ব্যয়, কর্মীদের জমা-খরচ ও সম্পূর্ণ ব্যবস্থাপনা যেকোনো সময়, যেকোনো জায়গা থেকে দেখতে ও পরিচালনা করতে পারবেন।</div>
-    <div style="text-align:center;margin-top:12px">
-      <a href="https://asiatravel.lovable.app/" target="_blank" rel="noopener" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:10px 22px;border-radius:8px">🔐 Travel Manager — লগইন করুন</a>
-    </div>
-    <div style="margin-top:12px;font-size:11px;color:#6b7280;text-align:right">— বিনীত, Travel Manager টিম</div>
-  </div>
-</div>
-</body></html>`;
-  };
-
-
-
-  const sendToMd = async (acceptToken?: string): Promise<boolean> => {
-    const target = mdEmail.trim();
-    if (!target) {
-      toast.warning("MD এখনো নোটিফিকেশন ইমেইল সেট করেননি — শুধু MD panel-এ গেছে, ইমেইল যায়নি।");
-      return false;
-    }
-    setSendingEmail(true);
-    try {
-      await sendEmailFn({
-        data: {
-          to: target,
-          subject: `Cash Handover Report — ${formatDate(closingDate)}`,
-          html: buildReportHtml(acceptToken),
-        },
-      });
-      toast.success(`📧 রিপোর্ট MD-কে ইমেইলে পাঠানো হয়েছে: ${target}`);
-      return true;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ইমেইল পাঠানো যায়নি");
-      return false;
-    } finally {
-      setSendingEmail(false);
-    }
-  };
-
   const submit = async () => {
     const cashText = cash.trim();
     const amt = Number(cashText);
     if (cashText === "" || !Number.isFinite(amt) || amt < 0) return toast.error("সঠিক টাকার পরিমাণ দিন");
     if (receipts.length + expenses.length === 0) return toast.error("এই closing date পর্যন্ত handover করার মতো কোনো pending আয়/খরচ নেই");
     setSaving(true);
-    const { data: newId, error } = await supabase.rpc("submit_handover" as never, {
+    const { error } = await supabase.rpc("submit_handover" as never, {
       _submitted_amount: amt,
       _closing_date: closingDate,
       _remarks: finalRemarks || null,
@@ -1018,17 +774,6 @@ function MyHandoverPage() {
       return toast.error(error.message);
     }
     toast.success("Handover submitted. Awaiting MD approval.");
-    // Fetch the one-click accept token so MD can approve straight from the email.
-    let acceptToken: string | undefined;
-    if (newId) {
-      const { data: row } = await supabase
-        .from("cash_handovers")
-        .select("accept_token")
-        .eq("id", newId as never)
-        .maybeSingle();
-      acceptToken = (row as { accept_token?: string } | null)?.accept_token ?? undefined;
-    }
-    await sendToMd(acceptToken);
     setSaving(false);
     setCash("");
     setRemarks("");
@@ -1313,15 +1058,10 @@ function MyHandoverPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            <Mail className="h-3.5 w-3.5" />
-            MD email: {mdEmail || "সেট করা নেই"}
-          </div>
-
           <div className="flex justify-end">
-            <Button onClick={submit} disabled={saving || sendingEmail || cash.trim() === "" || receipts.length + expenses.length === 0} className="gap-1.5">
+            <Button onClick={submit} disabled={saving || cash.trim() === "" || receipts.length + expenses.length === 0} className="gap-1.5">
               <Lock className="h-4 w-4" />
-              {saving || sendingEmail ? "Submitting…" : "Submit to MD"}
+              {saving ? "Submitting…" : "Submit to MD"}
             </Button>
           </div>
         </CardContent>
