@@ -279,6 +279,18 @@ export function StatusChangeDrawer({
         if (paid > 0) patch.payment_date = eventDate;
       }
 
+      // অনুমোদিত হিসাবের টাকা থাকলে স্ট্যাটাস পিছিয়ে টাকা ০ করা যাবে না।
+      if (revertFinancials) {
+        const { data: locked } = await supabase.rpc("has_approved_money" as never, {
+          _service_table: request.table,
+          _service_row_id: request.row.id,
+        } as never);
+        if ((locked as unknown) === true) {
+          toast.error("এই ফাইলের টাকা MD অনুমোদন করেছেন, তাই স্ট্যাটাস পিছিয়ে টাকা ফেরত করা যাবে না");
+          return;
+        }
+      }
+
       await resilientUpdate(request.table, { id: request.row.id }, patch);
 
       // Backward to a pre-delivery status → wipe every receipt tied to this row
