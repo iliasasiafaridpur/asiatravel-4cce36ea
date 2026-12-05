@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatDateTime, formatDate, isAdvancePayment } from "@/lib/modules";
 import { HandoverLedgerInline } from "@/components/HandoverLedgerBook";
+import { ReceiptReviewCard } from "@/components/ReceiptReviewCard";
 import { PageWatermark } from "@/components/PageWatermark";
 import { isCashMethod, isMdReceivedMethod, isVendorReceivedMethod, vendorExpenseHitsUserBalance, methodLabel, DISCOUNT_LABEL, handoverReducesBalance } from "@/lib/payment-methods";
 import { cacheRead, isOffline, readModuleCache } from "@/lib/offline-cache";
@@ -788,6 +789,7 @@ function MyHandoverPage() {
 
   return (
     <div className="relative z-10 container mx-auto p-3 sm:p-5 space-y-4 max-w-7xl">
+      <ReceiptReviewCard onChanged={() => setReloadTick((t) => t + 1)} />
       <PageWatermark text="HANDOVER HISTORY" size="sm" />
       {/* Header */}
       <div className="flex items-center gap-3 pb-2 border-b">

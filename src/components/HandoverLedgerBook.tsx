@@ -1147,7 +1147,7 @@ function buildHandoverSlipBody(args: {
       const dateCell = `${esc(formatDate(first.entry_date))}`
         + (first.ref_id ? `<span class="sub mono">${esc(first.ref_id ?? "")}</span>` : "");
       const custCell = `<span class="b">${esc(first.passenger_name || "—")}</span>`
-        + `<span class="sub">A: ${esc(info?.agent || "Self")}${info?.passport ? ` · ${esc(info.passport)}` : ""}</span>`;
+        + `<span class="sub">A: ${esc(info?.agent || "Self")}</span>`;
       const svcCell = `<span>${esc(primaryServiceLabel(first, info))}</span>`
         + (info?.extra_names?.length ? `<span class="sub violet">+ ${esc(info.extra_names.map((name) => `Extra Service — ${name}`).join(" + "))}</span>` : "")
         + (info?.service_name && first.service_table !== "agency_ledger" ? `<span class="sub">${esc(info.service_name)}</span>` : "")
@@ -1196,7 +1196,7 @@ function buildHandoverSlipBody(args: {
     const dateCell = `${esc(formatDate(r.entry_date))}`
       + (r.ref_id ? `<span class="sub mono">${esc(r.ref_id)}</span>` : "");
     const custCell = `<span class="b">${esc(r.passenger_name || "—")}</span>`
-      + `<span class="sub">A: ${esc(info?.agent || "Self")}${info?.passport ? ` · ${esc(info.passport)}` : ""}</span>`;
+      + `<span class="sub">A: ${esc(info?.agent || "Self")}</span>`;
     const svcCell = `<span>${esc(primaryServiceLabel(r, info))}</span>`
       + (info?.extra_names?.length ? `<span class="sub violet">+ ${esc(info.extra_names.map((name) => `Extra Service — ${name}`).join(" + "))}</span>` : "")
       + (info?.service_name && r.service_table !== "agency_ledger" ? `<span class="sub">${esc(info.service_name)}</span>` : "")
