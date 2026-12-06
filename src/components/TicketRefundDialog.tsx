@@ -160,6 +160,40 @@ export function TicketRefundDialog({
         .eq("source_table", "ticket_refund_advance")
         .eq("source_id", row.id);
 
+      // 2b) নগদ রিফান্ড: যাত্রীকে নগদ ফেরত দিলে স্টাফের হাতের টাকা থেকে সেটি খরচ হিসেবে কাটা হবে।
+      //     আগের রিফান্ড-খরচ (পুনরায় ক্যানসেল করলে) মুছে নতুনটি বসে, তাই কখনো দুবার কাটে না।
+      {
+        const { error: delExpErr } = await supabase
+          .from("cash_expenses" as never)
+          .delete()
+          .eq("linked_source_table", "ticket_refund")
+          .eq("linked_source_id", row.id);
+        if (delExpErr) throw new Error("আগের রিফান্ড খরচ সরানো যায়নি: " + delExpErr.message);
+
+        if (mode === "cash" && pRefundNum > 0 && userId) {
+          const { data: prof } = await supabase
+            .from("profiles").select("full_name").eq("user_id", userId).maybeSingle();
+          const { data: expId, error: idErr } = await supabase.rpc("next_module_id" as never, {
+            _prefix: "EXP", _table: "cash_expenses", _column: "expense_id",
+          } as never);
+          if (idErr) throw idErr;
+          const { error: expErr } = await supabase.from("cash_expenses" as never).insert({
+            expense_id: expId as unknown as string,
+            entry_date: cDate || todayIso(),
+            spent_by: userId,
+            spent_by_name: (prof as { full_name?: string } | null)?.full_name ?? null,
+            category: "Ticket Refund",
+            purpose: `টিকেট রিফান্ড (নগদ): ${String(row.passenger_name ?? "")} · ${String(row.ticket_id ?? "")}`,
+            amount: pRefundNum,
+            remarks: reason.trim() || null,
+            created_by: userId,
+            linked_source_table: "ticket_refund",
+            linked_source_id: row.id,
+          } as never);
+          if (expErr) throw new Error("টিকেট ক্যানসেল হয়েছে, কিন্তু রিফান্ড খরচ লেখা যায়নি: " + expErr.message);
+        }
+      }
+
       // 3) Advance mode → keep passenger refund as agency advance (credit for next ticket).
       //    This re-adds the kept cash to the drawer and gives the agent a credit,
       //    instead of paying it out in cash.
