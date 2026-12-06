@@ -17,7 +17,7 @@ import {
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { ShieldCheck, ShieldOff, KeyRound, Copy, Check } from "lucide-react";
+import { ShieldCheck, ShieldOff, KeyRound, Copy, Check, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 
@@ -77,6 +77,23 @@ function UsersPage() {
       .update({ is_active: v }).eq("user_id", r.user_id);
     if (error) toast.error(error.message);
     else { toast.success(v ? "Activated" : "Deactivated"); await load(); }
+    setBusy(false);
+  };
+
+  const editName = async (r: ProfileRow) => {
+    const name = window.prompt("ইউজারের পূর্ণ নাম লিখুন", r.full_name);
+    if (name === null) return;
+    if (!name.trim()) { toast.error("নাম খালি রাখা যাবে না"); return; }
+    const mobile = window.prompt("মোবাইল নাম্বার লিখুন", r.mobile ?? "");
+    if (mobile === null) return;
+    setBusy(true);
+    const { data, error } = await supabase.from("profiles")
+      .update({ full_name: name.trim(), mobile: mobile.trim() || null })
+      .eq("user_id", r.user_id)
+      .select("user_id");
+    if (error) toast.error(error.message);
+    else if (!data?.length) toast.error("নাম বদলানোর অনুমতি নেই");
+    else { toast.success("নাম আপডেট হয়েছে"); await load(); }
     setBusy(false);
   };
 
@@ -152,7 +169,15 @@ function UsersPage() {
 
               {rows.map((r) => (
                 <TableRow key={r.user_id}>
-                  <TableCell className="font-medium">{r.full_name}</TableCell>
+                  <TableCell className="font-medium">
+                    <div className="flex items-center gap-1">
+                      <span>{r.full_name}</span>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" disabled={busy}
+                        onClick={() => void editName(r)} title="নাম সম্পাদনা">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </TableCell>
                   <TableCell className="font-mono text-xs">{r.mobile ?? "—"}</TableCell>
                   <TableCell>{r.designation ?? "—"}</TableCell>
                   <TableCell>
@@ -185,6 +210,16 @@ function UsersPage() {
               ))}
             </TableBody>
           </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-4 text-sm space-y-1">
+          <div className="font-semibold">নতুন ইউজার যোগ করার নিয়ম</div>
+          <div>১. Supabase → Authentication → Users → Add user → Create new user</div>
+          <div>২. Email: মোবাইল নাম্বার@asiatravel.local (যেমন 01712345678@asiatravel.local)</div>
+          <div>৩. পাসওয়ার্ড দিন, Auto Confirm User টিক রাখুন, Create user চাপুন</div>
+          <div>৪. এই পাতায় রিফ্রেশ করে নাম লিখুন, Role ঠিক করুন, Active চালু করুন</div>
         </CardContent>
       </Card>
 

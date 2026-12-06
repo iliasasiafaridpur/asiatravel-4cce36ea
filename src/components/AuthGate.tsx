@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LogOut, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useCurrentUser, displayName } from "@/hooks/useCurrentUser";
@@ -125,14 +124,7 @@ function LoginScreen() {
           <CardTitle>Asia Travels Management System</CardTitle>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="login">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
-            </TabsList>
-            <TabsContent value="login"><LoginForm /></TabsContent>
-            <TabsContent value="signup"><SignUpForm /></TabsContent>
-          </Tabs>
+          <LoginForm />
         </CardContent>
       </Card>
     </div>
@@ -257,80 +249,6 @@ function LoginForm() {
       <Button type="submit" className="w-full" disabled={busy}>
         {busy ? "Signing in…" : "Sign In"}
       </Button>
-    </form>
-  );
-}
-
-function SignUpForm() {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [designation, setDesignation] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const clean = phone.replace(/[^0-9]/g, "");
-    if (!name.trim()) return toast.error("নাম দিন");
-    if (clean.length < 6) return toast.error("সঠিক মোবাইল নাম্বার দিন");
-    if (password.length < 6) return toast.error("পাসওয়ার্ড অন্তত ৬ অক্ষর");
-    setBusy(true);
-    const { error } = await supabase.auth.signUp({
-      email: phoneToEmail(clean),
-      password,
-      options: {
-        emailRedirectTo: window.location.origin,
-        data: { full_name: name.trim(), mobile: clean, designation: designation.trim() },
-      },
-    });
-    setBusy(false);
-    if (error) return toast.error("সাইন আপ ব্যর্থ: " + error.message);
-    toast.success("সাইন আপ সম্পন্ন। Admin activation এর জন্য অপেক্ষা করুন।");
-    await supabase.auth.signOut();
-    setName(""); setPhone(""); setDesignation(""); setPassword("");
-  };
-
-  return (
-    <form onSubmit={submit} className="space-y-3 pt-3">
-      <div className="space-y-1">
-        <Label>পূর্ণ নাম</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} required />
-      </div>
-      <div className="space-y-1">
-        <Label>মোবাইল নাম্বার</Label>
-        <Input type="tel" inputMode="numeric" value={phone}
-          onChange={(e) => setPhone(e.target.value)} placeholder="01XXXXXXXXX" required />
-      </div>
-      <div className="space-y-1">
-        <Label>পদবি (Designation)</Label>
-        <Input value={designation} onChange={(e) => setDesignation(e.target.value)}
-          placeholder="যেমন: Counter Staff, Manager" />
-      </div>
-      <div className="space-y-1">
-        <Label>পাসওয়ার্ড</Label>
-        <div className="relative">
-          <Input type={showPw ? "text" : "password"} value={password}
-            className="pr-10"
-            onChange={(e) => setPassword(e.target.value)} required />
-          <button
-            type="button"
-            onClick={() => setShowPw((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            tabIndex={-1}
-            aria-label={showPw ? "Hide password" : "Show password"}
-            title={showPw ? "Hide password" : "Show password"}
-          >
-            {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
-        </div>
-      </div>
-      <Button type="submit" className="w-full" disabled={busy}>
-        {busy ? "Signing up…" : "Sign Up"}
-      </Button>
-      <p className="text-xs text-muted-foreground text-center">
-        সাইন আপের পর Admin আপনার অ্যাকাউন্ট activate করলে লগইন করতে পারবেন।
-      </p>
     </form>
   );
 }
