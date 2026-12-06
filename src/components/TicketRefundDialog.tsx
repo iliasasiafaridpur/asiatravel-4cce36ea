@@ -57,6 +57,8 @@ export function TicketRefundDialog({
   const [mode, setMode] = useState<"cash" | "advance">("cash");
   const [cDate, setCDate] = useState<string>(todayIso());
   const [reason, setReason] = useState<string>("");
+  // কে নগদ ফেরত দিল: "me" = আমার হাতের নগদ থেকে, "md" = MD নিজে দিয়েছেন (আমার ক্যাশ কমবে না)
+  const [payer, setPayer] = useState<"me" | "md">("me");
   const [pw, setPw] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [seeded, setSeeded] = useState<string | null>(null);
@@ -71,7 +73,10 @@ export function TicketRefundDialog({
       setOfficeFee(blank(n(row.office_refund_fee)));
       setMode((String(row.passenger_refund_mode ?? "cash") === "advance" ? "advance" : "cash"));
       setCDate(String(row.cancel_date ?? todayIso()));
-      setReason(String(row.cancel_reason ?? ""));
+      const savedReason = String(row.cancel_reason ?? "");
+      const mdPaid = savedReason.startsWith("[MD দিয়েছেন] ");
+      setPayer(mdPaid ? "md" : "me");
+      setReason(mdPaid ? savedReason.slice("[MD দিয়েছেন] ".length) : savedReason);
     } else {
       // default: vendor returns full cost (fee 0); passenger gets full received back (fee 0)
       setVendorRefund(blank(cost));
@@ -81,6 +86,7 @@ export function TicketRefundDialog({
       setMode("cash");
       setCDate(todayIso());
       setReason("");
+      setPayer("me");
     }
     setPw("");
   }
@@ -139,7 +145,9 @@ export function TicketRefundDialog({
         .update({
           cancelled: true,
           cancel_date: cDate || todayIso(),
-          cancel_reason: reason.trim() || null,
+          cancel_reason: (mode === "cash" && payer === "md" && pRefundNum > 0
+            ? "[MD দিয়েছেন] " + reason.trim()
+            : reason.trim()) || null,
           vendor_refund: vRefundNum,
           vendor_refund_fee: vFeeNum,
           passenger_refund: pRefundNum,
@@ -170,7 +178,7 @@ export function TicketRefundDialog({
           .eq("linked_source_id", row.id);
         if (delExpErr) throw new Error("আগের রিফান্ড খরচ সরানো যায়নি: " + delExpErr.message);
 
-        if (mode === "cash" && pRefundNum > 0 && userId) {
+        if (mode === "cash" && payer === "me" && pRefundNum > 0 && userId) {
           const { data: prof } = await supabase
             .from("profiles").select("full_name").eq("user_id", userId).maybeSingle();
           const { data: expId, error: idErr } = await supabase.rpc("next_module_id" as never, {
@@ -302,6 +310,30 @@ export function TicketRefundDialog({
                 📌 পরের টিকেটে Advance
               </button>
             </div>
+            {mode === "cash" && pRefundNum > 0 && (
+              <div className="pt-1 space-y-1">
+                <Label className="text-xs">নগদ টাকা কে ফেরত দিল?</Label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPayer("me")}
+                    className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${payer === "me" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    আমি (আমার হাতের টাকা থেকে)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPayer("md")}
+                    className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${payer === "md" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}
+                  >
+                    MD নিজে দিয়েছেন
+                  </button>
+                </div>
+                {payer === "md" && (
+                  <p className="text-[11px] text-muted-foreground">আমার ক্যাশ কমবে না। কারণের ঘরে "MD দিয়েছেন" লেখা থাকবে।</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Net result */}
