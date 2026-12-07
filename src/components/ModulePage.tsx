@@ -10,7 +10,7 @@ import { formatDate, statusBadgeClass, isAdvancePayment, type Field, type Module
 import { AdvanceBadge } from "@/components/AdvanceBadge";
 import { PageWatermark } from "@/components/PageWatermark";
 import { LookupSelect } from "@/components/LookupSelect";
-import { applyFormat, capitalizeWords, partyCodePrefix, partySerialCode } from "@/lib/format";
+import { applyFormat, maskMobile, capitalizeWords, partyCodePrefix, partySerialCode } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -2657,8 +2657,15 @@ export function FormSections({ mod, form, setForm, isEdit }: {
   const applyOcr = (fields: PassportFields) => {
     setForm((s) => {
       const next = { ...s };
+      const has = (n: string) => mod.fields.some((f) => f.name === n);
       if (fields.passenger_name) next.passenger_name = fields.passenger_name;
       if (fields.passport) next.passport = fields.passport.toUpperCase();
+      // টিকিট/অন্য ডকুমেন্ট থেকে পাওয়া বাকি তথ্য: যে ফর্মে ঘর আছে সেখানেই বসবে, খালি ঘরের উপর
+      if (fields.mobile && has("mobile")) next.mobile = maskMobile(fields.mobile);
+      if (fields.airline && has("airline")) next.airline = fields.airline;
+      if (fields.flight_date && has("flight_date")) next.flight_date = fields.flight_date;
+      if (fields.trip_road && has("trip_road")) next.trip_road = fields.trip_road;
+      if (fields.pnr && has("pnr")) next.pnr = fields.pnr;
       return next;
     });
   };

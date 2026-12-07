@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Camera, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import {
   AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -11,11 +12,83 @@ export interface PassportFields {
   passenger_name?: string;
   passport?: string;
   mrz_raw?: string;
+  // ডকুমেন্ট (টিকিট) থেকে AI যেগুলো বের করে
+  mobile?: string;
+  airline?: string;
+  flight_date?: string;
+  trip_road?: string;
+  pnr?: string;
 }
 
 interface Props {
   onResult: (fields: PassportFields) => void;
   compact?: boolean;
+}
+
+// ছবি ছোট করে (সর্বোচ্চ ১৬০০px) JPEG base64 বানায়; PDF যেমন আছে তেমন পাঠায়।
+async function fileToBase64(file: File): Promise<{ data: string; mime: string }> {
+  const toB64 = (blob: Blob) =>
+    new Promise<string>((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1] ?? "");
+      r.onerror = () => rej(new Error("ফাইল পড়া যায়নি"));
+      r.readAsDataURL(blob);
+    });
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+    if (file.size > 3_500_000) throw new Error("PDF বড় (সর্বোচ্চ ৩.৫ MB)");
+    return { data: await toB64(file), mime: "application/pdf" };
+  }
+  if (/\.hei[cf]$/i.test(file.name) || /heic|heif/i.test(file.type)) {
+    throw new Error("HEIC ছবি সাপোর্ট করে না — JPG/PNG দিয়ে আপলোড করুন");
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i);
+      i.onerror = () => rej(new Error("ছবি ডিকোড করা যায়নি"));
+      i.src = url;
+    });
+    const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale);
+    c.height = Math.round(img.height * scale);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const blob: Blob = await new Promise((res, rej) =>
+      c.toBlob((b) => (b ? res(b) : rej(new Error("ছবি প্রসেস করা যায়নি"))), "image/jpeg", 0.85));
+    return { data: await toB64(blob), mime: "image/jpeg" };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+type AiResult = { fields?: Record<string, string>; error?: string };
+
+// AI দিয়ে পড়া। AI চালু না থাকলে null ফেরত দেয় (তখন পুরনো স্ক্যান চলে)।
+async function aiExtract(file: File): Promise<PassportFields | null> {
+  const { data, mime } = await fileToBase64(file);
+  const { data: res, error } = await supabase.functions.invoke("scan-document", { body: { data, mime } });
+  if (error) return null;
+  const r = res as AiResult;
+  if (r.error === "NOT_CONFIGURED") return null;
+  if (r.error) throw new Error(r.error);
+  const f = r.fields ?? {};
+  const clean = (v?: string) => String(v ?? "").trim();
+  const date = (v?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(clean(v)) ? clean(v) : "");
+  const from = clean(f.origin).toUpperCase();
+  const to = clean(f.destination).toUpperCase();
+  const ret = date(f.return_date);
+  const trip_road = from && to ? (ret ? `${from} ⇄ ${to} | RET ${ret}` : `${from} → ${to}`) : "";
+  const out: PassportFields = {
+    passenger_name: clean(f.passenger_name),
+    passport: clean(f.passport).toUpperCase().replace(/[^A-Z0-9]/g, ""),
+    mobile: clean(f.mobile).replace(/[^0-9]/g, ""),
+    airline: clean(f.airline),
+    flight_date: date(f.flight_date),
+    trip_road,
+    pnr: clean(f.pnr).toUpperCase(),
+  };
+  return Object.values(out).some(Boolean) ? out : { };
 }
 
 // OCR.space free public endpoint + key. Runs entirely client-side.
@@ -219,6 +292,20 @@ export function PassportScanner({ onResult, compact }: Props) {
     setBusy(true);
     setProgress(0);
     try {
+      // ১) আগে AI দিয়ে চেষ্টা (ছবি ও PDF দুটোই)
+      const ai = await aiExtract(file);
+      if (ai) {
+        setProgress(100);
+        if (!Object.values(ai).some(Boolean)) {
+          showError("কোনো তথ্য পড়া যায়নি। আরও স্পষ্ট ছবি বা PDF দিন।");
+        } else {
+          toast.success(`তথ্য পাওয়া গেছে${ai.passenger_name ? ": " + ai.passenger_name : ""} — ফর্ম যাচাই করে সেভ করুন`);
+          onResult(ai);
+        }
+        return;
+      }
+      // ২) AI চালু না থাকলে পুরনো পদ্ধতি (শুধু ছবি)
+      if (file.type === "application/pdf") throw new Error("PDF পড়তে AI চালু করতে হবে");
       const full = await fileToProcessedCanvas(file);
       const mrzCanvas = cropMrzRegion(full);
 
@@ -267,7 +354,7 @@ export function PassportScanner({ onResult, compact }: Props) {
       <input
         ref={fileRef}
         type="file"
-        accept="image/*"
+        accept="image/*,application/pdf"
         className="hidden"
         onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
       />
@@ -282,7 +369,7 @@ export function PassportScanner({ onResult, compact }: Props) {
         {busy ? (progress ? `পড়ছি... ${progress}%` : "পড়ছি...") : "পাসপোর্ট স্ক্যান"}
       </Button>
       <Button type="button" size={compact ? "sm" : "default"} variant="outline" onClick={() => fileRef.current?.click()} disabled={busy} className="gap-1.5">
-        <Upload className="h-4 w-4" /> ছবি আপলোড
+        <Upload className="h-4 w-4" /> ছবি / PDF আপলোড
       </Button>
     </div>
     <AlertDialog open={errorOpen} onOpenChange={setErrorOpen}>
