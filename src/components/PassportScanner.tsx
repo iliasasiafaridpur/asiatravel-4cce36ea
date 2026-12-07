@@ -68,9 +68,13 @@ type AiResult = { fields?: Record<string, string>; error?: string };
 async function aiExtract(file: File): Promise<PassportFields | null> {
   const { data, mime } = await fileToBase64(file);
   const { data: res, error } = await supabase.functions.invoke("scan-document", { body: { data, mime } });
-  if (error) return null;
+  if (error) {
+    throw new Error("AI ফাংশন পাওয়া যায়নি। Supabase → Edge Functions-এ scan-document বসেছে কিনা দেখুন। (" + (error as Error).message + ")");
+  }
   const r = res as AiResult;
-  if (r.error === "NOT_CONFIGURED") return null;
+  if (r.error === "NOT_CONFIGURED") {
+    throw new Error("GEMINI_API_KEY বসানো হয়নি। Supabase → Edge Functions → Secrets-এ চাবিটি যোগ করুন।");
+  }
   if (r.error) throw new Error(r.error);
   const f = r.fields ?? {};
   const clean = (v?: string) => String(v ?? "").trim();
@@ -293,7 +297,14 @@ export function PassportScanner({ onResult, compact }: Props) {
     setProgress(0);
     try {
       // ১) আগে AI দিয়ে চেষ্টা (ছবি ও PDF দুটোই)
-      const ai = await aiExtract(file);
+      let ai: PassportFields | null = null;
+      try {
+        ai = await aiExtract(file);
+      } catch (aiErr) {
+        // PDF শুধু AI পড়তে পারে; ছবি হলে পুরনো পদ্ধতিতে চলবে
+        if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) throw aiErr;
+        toast.warning((aiErr as Error).message);
+      }
       if (ai) {
         setProgress(100);
         if (!Object.values(ai).some(Boolean)) {
@@ -305,7 +316,6 @@ export function PassportScanner({ onResult, compact }: Props) {
         return;
       }
       // ২) AI চালু না থাকলে পুরনো পদ্ধতি (শুধু ছবি)
-      if (file.type === "application/pdf") throw new Error("PDF পড়তে AI চালু করতে হবে");
       const full = await fileToProcessedCanvas(file);
       const mrzCanvas = cropMrzRegion(full);
 
@@ -354,7 +364,7 @@ export function PassportScanner({ onResult, compact }: Props) {
       <input
         ref={fileRef}
         type="file"
-        accept="image/*,application/pdf"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf"
         className="hidden"
         onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
       />
