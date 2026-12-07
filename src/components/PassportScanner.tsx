@@ -67,9 +67,9 @@ type AiResult = { fields?: Record<string, string>; error?: string };
 // AI দিয়ে পড়া। AI চালু না থাকলে null ফেরত দেয় (তখন পুরনো স্ক্যান চলে)।
 async function aiExtract(file: File): Promise<PassportFields | null> {
   const { data, mime } = await fileToBase64(file);
-  const { data: res, error } = await supabase.functions.invoke("scan-document", { body: { data, mime } });
+  const { data: res, error } = await supabase.functions.invoke("dynamic-handler", { body: { data, mime } });
   if (error) {
-    throw new Error("AI ফাংশন পাওয়া যায়নি। Supabase → Edge Functions-এ scan-document বসেছে কিনা দেখুন। (" + (error as Error).message + ")");
+    throw new Error("AI ফাংশন পাওয়া যায়নি। Supabase → Edge Functions-এ dynamic-handler বসেছে কিনা দেখুন। (" + (error as Error).message + ")");
   }
   const r = res as AiResult;
   if (r.error === "NOT_CONFIGURED") {
