@@ -1560,7 +1560,7 @@ export function ModulePage({ module: mod }: Props) {
           { key: "ref", header: "Date / ID", render: (r) => (
             <div>
               <div className="font-medium whitespace-nowrap">{formatDate(r.entry_date as string)}</div>
-              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}</div>
+              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}<CopyInlineButton value={String(r[mod.idColumn] ?? "")} /></div>
               {statusOrDeliveryBadge(r)}
               {(r.status_by || r.entry_by) ? <div className="text-[10px] text-muted-foreground whitespace-nowrap">by {String(r.status_by ?? r.entry_by)}</div> : null}
             </div>
@@ -1600,7 +1600,7 @@ export function ModulePage({ module: mod }: Props) {
           { key: "ref", header: "Date / ID", render: (r) => (
             <div>
               <div className="font-medium whitespace-nowrap">{formatDate(r.entry_date as string)}</div>
-              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}</div>
+              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}<CopyInlineButton value={String(r[mod.idColumn] ?? "")} /></div>
               {statusOrDeliveryBadge(r)}
               {(r.status_by || r.entry_by) ? <div className="text-[10px] text-muted-foreground whitespace-nowrap mt-1">by {String(r.status_by ?? r.entry_by)}</div> : null}
             </div>
@@ -1641,7 +1641,7 @@ export function ModulePage({ module: mod }: Props) {
           { key: "ref", header: "Date / ID", render: (r) => (
             <div>
               <div className="font-medium whitespace-nowrap">{formatDate(r.entry_date as string)}</div>
-              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}</div>
+              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}<CopyInlineButton value={String(r[mod.idColumn] ?? "")} /></div>
               {statusOrDeliveryBadge(r)}
               {(r.status_by || r.entry_by) ? <div className="text-[10px] text-muted-foreground whitespace-nowrap mt-1">by {String(r.status_by ?? r.entry_by)}</div> : null}
             </div>
@@ -1682,7 +1682,7 @@ export function ModulePage({ module: mod }: Props) {
           { key: "ref", header: "Date / ID", render: (r) => (
             <div>
               <div className="font-medium whitespace-nowrap">{formatDate(r.entry_date as string)}</div>
-              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}</div>
+              <div className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">{String(r[mod.idColumn] ?? "")}<CopyInlineButton value={String(r[mod.idColumn] ?? "")} /></div>
               {statusOrDeliveryBadge(r)}
               {(r.status_by || r.entry_by) ? <div className="text-[10px] text-muted-foreground whitespace-nowrap mt-1">by {String(r.status_by ?? r.entry_by)}</div> : null}
             </div>
