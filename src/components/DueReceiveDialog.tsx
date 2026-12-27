@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { notify } from "@/lib/notify";
 import { useCurrentUser, displayName } from "@/hooks/useCurrentUser";
 import { generateNextId } from "@/lib/idgen";
+import { fetchAllRows } from "@/lib/fetch-all";
 import { formatDate } from "@/lib/modules";
 import { resilientInsert, resilientUpdate, isNetworkError } from "@/lib/offline-queue";
 import { DUE_RECEIVE_METHODS, isMdReceivedMethod, isVendorReceivedMethod, methodLabel } from "@/lib/payment-methods";
@@ -182,11 +183,13 @@ export function DueReceiveDialog({
         const all: DueRow[] = [];
         for (const s of SERVICES) {
           const cols = `id, ${s.idCol}, passenger_name, passport, mobile, sold_price, ${s.recvCol}, discount_amount, entry_date, ${s.extraCol}, agency_sold, status${s.hasDelivery ? ", delivery_date" : ""}${s.hasCancel ? ", cancelled" : ""}`;
-          const { data, error } = await supabase
-            .from(s.table as never)
-            .select(cols)
-            .order("created_at", { ascending: false })
-            .limit(500);
+          const { data, error } = await fetchAllRows<Record<string, unknown>>(() =>
+            supabase
+              .from(s.table as never)
+              .select(cols)
+              .order("created_at", { ascending: false })
+              .order("id"),
+          );
           if (error) continue;
           for (const r of (data as unknown as Record<string, unknown>[]) ?? []) {
             if (s.hasCancel && r.cancelled === true) continue; // বাতিল কাজ due-তালিকায় দেখাবে না
@@ -361,13 +364,7 @@ export function DueReceiveDialog({
           ? selected.service.dueDeliveredStatus
           : selected.service.deliveredStatus;
       }
-      const updRes = await resilientUpdate(
-        selected.service.table,
-        { id: selected.id },
-        upd,
-      );
-
-      // 2) insert payment_receipts entries — one per payment method.
+      // রসিদ নম্বর আগে তৈরি হয়: নম্বর না পেলে বুকিংয়ের টাকা বদলাবে না।
       let baseReceiptId: string;
       try {
         baseReceiptId = await generateNextId({
@@ -382,6 +379,13 @@ export function DueReceiveDialog({
         baseReceiptId = `RCPT-${mm}${yy}-OFFLINE-${Date.now().toString().slice(-6)}`;
       }
 
+      const updRes = await resilientUpdate(
+        selected.service.table,
+        { id: selected.id },
+        upd,
+      );
+
+      // 2) insert payment_receipts entries — one per payment method.
       const remarkParts: string[] = [];
       if (remarks) remarkParts.push(remarks);
       if (disc > 0) remarkParts.push(`Discount ৳${disc.toLocaleString()} প্রয়োগ`);

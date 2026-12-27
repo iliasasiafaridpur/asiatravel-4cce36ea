@@ -237,7 +237,7 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
 input[type="time"]::-webkit-calendar-picker-indicator:hover,
 input[type="month"]::-webkit-calendar-picker-indicator:hover,
 input[type="week"]::-webkit-calendar-picker-indicator:hover {
-  background-color: hsl(var(--accent) / 0.4);
+  background-color: color-mix(in oklab, var(--accent) 40%, transparent);
 }
 .dark input[type="date"]::-webkit-calendar-picker-indicator,
 .dark input[type="datetime-local"]::-webkit-calendar-picker-indicator,
@@ -354,11 +354,11 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     grid-template-columns: minmax(0, 1fr);
     position: relative;
     width: 100% !important;
-    border: 1px solid hsl(var(--border));
+    border: 1px solid var(--border);
     border-radius: 12px;
     margin-bottom: 8px;
     padding: 8px 44px 8px 10px; /* room for action bar at top-right */
-    background: hsl(var(--card));
+    background: var(--card);
     box-shadow: 0 1px 2px rgba(0,0,0,0.06);
     gap: 1px;
   }
@@ -370,7 +370,7 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     bottom: 4px;
     font-size: 14px;
     line-height: 1;
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
     opacity: 0.5;
     pointer-events: none;
   }
@@ -394,7 +394,7 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     flex: 0 0 auto;
     font-size: 11px;
     font-weight: 500;
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
     text-transform: none;
     letter-spacing: 0;
   }
@@ -404,7 +404,7 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     font-size: 14px;
     font-weight: 700;
     padding-bottom: 5px !important;
-    border-bottom: 1px dashed hsl(var(--border)) !important;
+    border-bottom: 1px dashed var(--border) !important;
     margin-bottom: 3px;
   }
   .responsive-cards > tbody > tr > td:first-child::before { content: none; }
@@ -464,9 +464,9 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     gap: 8px;
     font-weight: 600;
     box-shadow: 0 8px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.2);
-    background: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: 1px solid hsl(var(--primary) / 0.6);
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border: 1px solid color-mix(in oklab, var(--primary) 60%, transparent);
   }
   .module-fab:active { transform: translateY(1px); }
 }
@@ -500,8 +500,8 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     position: relative;
     border-radius: 10px;
     margin: 6px 4px !important;
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border));
+    background: var(--card);
+    border: 1px solid var(--border);
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
   }
   .finance-row > div {
@@ -552,9 +552,9 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     width: 100% !important;
     padding: 8px 10px !important;
     margin-bottom: 6px !important;
-    border: 1px solid hsl(var(--border)) !important;
+    border: 1px solid var(--border) !important;
     border-radius: 10px !important;
-    background: hsl(var(--card));
+    background: var(--card);
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
   }
   .mobile-cards-table tbody > tr > td {
@@ -572,7 +572,7 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     content: attr(data-label) ": ";
     font-size: 10.5px;
     font-weight: 500;
-    color: hsl(var(--muted-foreground));
+    color: var(--muted-foreground);
     margin-right: 4px;
   }
   /* Right-aligned numeric cells → keep on their own line, tabular */
@@ -599,12 +599,12 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     position: sticky;
     top: 56px; /* below the fixed 14 (h-14) header */
     z-index: 20;
-    background: hsl(var(--background) / 0.96);
+    background: color-mix(in oklab, var(--background) 96%, transparent);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
     padding: 6px 8px !important;
     margin: -8px -8px 6px !important;
-    border-bottom: 1px solid hsl(var(--border));
+    border-bottom: 1px solid var(--border);
     box-shadow: 0 2px 8px rgba(0,0,0,0.06);
   }
   .mobile-sticky-summary > * {
@@ -622,20 +622,20 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
    ============================================================ */
 @media (max-width: 767px) {
   .responsive-cards > tbody > tr {
-    border: 1.5px solid hsl(var(--primary) / 0.55) !important;
+    border: 1.5px solid color-mix(in oklab, var(--primary) 55%, transparent) !important;
     border-radius: 18px !important;
     padding: 56px 12px 12px 12px !important;
     margin-bottom: 14px !important;
     gap: 10px !important;
     overflow: hidden;
-    box-shadow: 0 0 14px -6px hsl(var(--primary) / 0.6) !important;
+    box-shadow: 0 0 14px -6px color-mix(in oklab, var(--primary) 60%, transparent) !important;
   }
   /* top action bar strip */
   .responsive-cards > tbody > tr::before {
     content: "";
     position: absolute; left: 0; right: 0; top: 0; height: 46px;
-    background: hsl(var(--primary) / 0.12);
-    border-bottom: 1px solid hsl(var(--primary) / 0.35);
+    background: color-mix(in oklab, var(--primary) 12%, transparent);
+    border-bottom: 1px solid color-mix(in oklab, var(--primary) 35%, transparent);
     pointer-events: none;
   }
   .responsive-cards > tbody > tr::after { display: none; }
@@ -643,7 +643,7 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
   /* Date / ID / status / by — header block */
   .responsive-cards > tbody > tr > td:first-child {
     padding: 2px 4px 12px 4px !important;
-    border-bottom: 1px solid hsl(var(--primary) / 0.35) !important;
+    border-bottom: 1px solid color-mix(in oklab, var(--primary) 35%, transparent) !important;
     margin-bottom: 2px;
   }
   .responsive-cards > tbody > tr > td:first-child > div > div:first-child { font-size: 22px !important; font-weight: 800; line-height: 1.15; }
@@ -657,9 +657,9 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     align-items: center !important;
     justify-content: space-between !important;
     gap: 10px;
-    border: 1px solid hsl(var(--primary) / 0.3) !important;
+    border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent) !important;
     border-radius: 14px;
-    background: hsl(var(--muted) / 0.35);
+    background: color-mix(in oklab, var(--muted) 35%, transparent);
     padding: 12px 12px !important;
     font-size: 14px !important;
     line-height: 1.45;
@@ -667,7 +667,7 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
   .responsive-cards > tbody > tr > td:not(:first-child):not(:last-child)::before {
     font-size: 14px !important;
     font-weight: 700 !important;
-    color: hsl(var(--primary)) !important;
+    color: var(--primary) !important;
     flex: 0 0 38%;
   }
   .responsive-cards > tbody > tr > td:not(:first-child):not(:last-child) > * {
@@ -701,17 +701,17 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
-    background: hsl(var(--background) / 0.97);
+    background: color-mix(in oklab, var(--background) 97%, transparent);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    border-top: 1px solid hsl(var(--border));
+    border-top: 1px solid var(--border);
     box-shadow: 0 -4px 16px rgba(0,0,0,0.18);
   }
   .mbn-item {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 2px; min-height: 52px; border-radius: 12px;
-    font-size: 10.5px; font-weight: 600; color: hsl(var(--muted-foreground));
+    font-size: 10.5px; font-weight: 600; color: var(--muted-foreground);
   }
-  .mbn-item.mbn-active { color: hsl(var(--primary)); background: hsl(var(--primary) / 0.12); }
+  .mbn-item.mbn-active { color: var(--primary); background: color-mix(in oklab, var(--primary) 12%, transparent); }
   main { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
   .module-fab { bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
 
@@ -726,66 +726,89 @@ input[type="week"]::-webkit-calendar-picker-indicator:hover {
 
   /* Finance rows (cash book / handover lists) → sample-style card */
   .finance-row {
-    border: 1.5px solid hsl(var(--primary) / 0.45) !important;
+    border: 1.5px solid color-mix(in oklab, var(--primary) 45%, transparent) !important;
     border-radius: 16px !important;
     padding: 12px 14px !important;
     margin: 8px 2px !important;
-    box-shadow: 0 0 12px -6px hsl(var(--primary) / 0.55) !important;
+    box-shadow: 0 0 12px -6px color-mix(in oklab, var(--primary) 55%, transparent) !important;
   }
   .finance-row > div + div:not(.text-right) {
-    border-top: 1px dashed hsl(var(--border));
+    border-top: 1px dashed var(--border);
     margin-top: 6px; padding-top: 8px !important;
   }
   .finance-row > div:first-child { padding-right: 120px !important; }
   .finance-row > div.text-right {
     top: 10px; right: 12px; max-width: 48%;
     padding: 6px 10px !important; border-radius: 12px;
-    background: hsl(var(--muted) / 0.5);
-    border: 1px solid hsl(var(--primary) / 0.3);
+    background: color-mix(in oklab, var(--muted) 50%, transparent);
+    border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
   }
   .finance-row > div.text-right p:first-child { font-size: 16px !important; font-weight: 800; }
 
   /* Ledger / generic tables → sample-style card */
   .mobile-cards-table tbody > tr {
-    border: 1.5px solid hsl(var(--primary) / 0.45) !important;
+    border: 1.5px solid color-mix(in oklab, var(--primary) 45%, transparent) !important;
     border-radius: 16px !important;
     padding: 12px 14px !important;
     margin-bottom: 10px !important;
-    box-shadow: 0 0 12px -6px hsl(var(--primary) / 0.55) !important;
+    box-shadow: 0 0 12px -6px color-mix(in oklab, var(--primary) 55%, transparent) !important;
   }
   .mobile-cards-table tbody > tr > td { font-size: 13.5px; padding: 4px 0 !important; }
   .mobile-cards-table tbody > tr > td[data-label] {
     display: flex !important; justify-content: space-between; gap: 10px;
-    border-bottom: 1px dashed hsl(var(--border)) !important;
+    border-bottom: 1px dashed var(--border) !important;
   }
   .mobile-cards-table tbody > tr > td[data-label]:last-of-type { border-bottom: none !important; }
   .mobile-cards-table tbody > tr > td[data-label]::before {
-    font-size: 12px; font-weight: 700; color: hsl(var(--primary)); flex: 0 0 auto;
+    font-size: 12px; font-weight: 700; color: var(--primary); flex: 0 0 auto;
   }
   .mobile-cards-table tbody > tr > td[data-label] > * { text-align: right; }
   .mobile-cards-table tfoot { display: block; }
-  .mobile-cards-table tfoot > tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 10px 12px; border-radius: 14px; background: hsl(var(--primary) / 0.12); }
+  .mobile-cards-table tfoot > tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in oklab, var(--primary) 12%, transparent); }
   .mobile-cards-table tfoot > tr > td { border: none !important; padding: 0 !important; }
 
   /* Dialogs → bottom sheet with scrollable body */
   [role="dialog"][class*="left-[50%]"] {
     top: auto !important; bottom: 0 !important; left: 0 !important;
-    transform: none !important; max-width: 100vw !important; width: 100vw !important;
+    transform: none !important;
+    --tw-translate-x: 0px !important; --tw-translate-y: 0px !important;
+    max-width: 100vw !important; width: 100vw !important;
+    grid-template-columns: minmax(0, 1fr);
     max-height: 92dvh !important; overflow-y: auto !important;
     border-radius: 20px 20px 0 0 !important;
     padding: 18px 14px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
   }
   [role="dialog"][class*="left-[50%]"]::before {
     content: ""; display: block; width: 44px; height: 4px; border-radius: 99px;
-    margin: -8px auto 4px; background: hsl(var(--muted-foreground) / 0.4);
+    margin: -8px auto 4px; background: color-mix(in oklab, var(--muted-foreground) 40%, transparent);
   }
   [role="dialog"][class*="left-[50%]"] > div:last-of-type[class*="flex-col-reverse"] {
     position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom, 0px));
-    background: hsl(var(--background)); padding-top: 10px; margin-top: 4px; gap: 8px;
+    background: var(--background); padding-top: 10px; margin-top: 4px; gap: 8px;
   }
   /* Inputs: 16px avoids iOS zoom, larger tap targets */
   input, select, textarea { font-size: 16px !important; }
   input:not([type="checkbox"]):not([type="radio"]), select, [role="combobox"] { min-height: 42px; }
+}
+
+/* Mobile popups: compact table cells so amounts are not pushed off-screen. */
+@media (max-width: 767px) {
+  /* Long titles must not slide under the close (X) button. */
+  [role="dialog"] h2 { text-align: left; justify-content: flex-start; line-height: 1.35; padding-right: 44px; }
+  [role="dialog"] [role="tab"] { white-space: normal; font-size: 12px; line-height: 1.25; }
+  [role="dialog"] [role="tablist"] { height: auto; }
+  [role="dialog"] table th, [role="dialog"] table td { font-size: 11px !important; }
+  [role="dialog"] table th, [role="dialog"] table td { padding-left: 4px !important; padding-right: 4px !important; }
+}
+
+/* Small phones: header icons only, so theme and logout stay on screen. */
+@media (max-width: 420px) {
+  header > div button, header > div a,
+  header > div button[aria-label] { min-width: 30px !important; width: 30px !important; padding-left: 2px !important; padding-right: 2px !important; }
+  header > div a > span.sm\:hidden { display: none; }
+  header > div div { gap: 0; }
+  header { padding-left: 2px !important; padding-right: 2px !important; }
+  header > div > button:first-child, header > button:first-child { width: 36px !important; }
 }
 
 /* Module filters: the original desktop/tablet layout stays unchanged. */

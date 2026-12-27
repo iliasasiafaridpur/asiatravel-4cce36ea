@@ -1515,7 +1515,7 @@ ${partySectionsHtml()}
             </div>
 
             {/* Date range */}
-            <div className="flex items-center gap-1.5 flex-1 basis-full sm:basis-auto min-w-[240px]">
+            <div className="flex items-center gap-1.5 flex-1 basis-full sm:basis-auto min-w-0 sm:min-w-[240px] max-[420px]:flex-col max-[420px]:items-stretch">
               <div className="relative flex-1">
                 <CalendarDays className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                 <DateInput

@@ -867,7 +867,7 @@ function MyHandoverPage() {
           </div>
 
           {/* Income detail */}
-          <div className="grid lg:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             <div className="rounded-lg border">
               <div className="px-3 py-2 text-xs font-semibold border-b bg-muted/30">
                 আয়/ডেলিভারি বিবরণ — {incomeItems.length}

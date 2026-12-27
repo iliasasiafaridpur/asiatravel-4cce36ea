@@ -1849,7 +1849,7 @@ export function ModulePage({ module: mod }: Props) {
           <h1 className="text-2xl font-bold">{mod.label}</h1>
           <p className="text-sm text-muted-foreground">মোট {rows.length} এন্ট্রি</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {mod.key === "other" && (
             <Button variant="outline" onClick={() => setAirlinesPadOpen(true)} className="gap-1.5">
               <Plane className="h-4 w-4" /> Airlines Pad

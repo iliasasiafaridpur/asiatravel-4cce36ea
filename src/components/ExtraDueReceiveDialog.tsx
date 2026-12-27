@@ -155,6 +155,23 @@ export function ExtraDueReceiveDialog({
       let offline = false;
 
       for (const { r, amt, disc } of toApply) {
+        // রসিদ নম্বর আগে: নম্বর না পেলে টাকার হিসাব বদলাবে না।
+        let receiptId = "";
+        if (amt > 0) {
+          try {
+            receiptId = await generateNextId({
+              key: "_rcpt", label: "", short: "", table: "payment_receipts",
+              idColumn: "receipt_id", idPrefix: "RCPT", monthlyId: true, fields: [],
+            });
+          } catch (e) {
+            if (!isNetworkError(e)) throw e;
+            const d = new Date();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const yy = String(d.getFullYear()).slice(-2);
+            receiptId = `RCPT-${mm}${yy}-OFFLINE-${Date.now().toString().slice(-6)}`;
+          }
+        }
+
         // 1) update the extra_services row (source of truth; trigger mirrors to ledger)
         const updRes = await resilientUpdate(
           "extra_services",
@@ -172,19 +189,6 @@ export function ExtraDueReceiveDialog({
         // 2) record a cash receipt (only when actual cash received)
         if (amt > 0) {
           totalCash += amt;
-          let receiptId: string;
-          try {
-            receiptId = await generateNextId({
-              key: "_rcpt", label: "", short: "", table: "payment_receipts",
-              idColumn: "receipt_id", idPrefix: "RCPT", monthlyId: true, fields: [],
-            });
-          } catch (e) {
-            if (!isNetworkError(e)) throw e;
-            const d = new Date();
-            const mm = String(d.getMonth() + 1).padStart(2, "0");
-            const yy = String(d.getFullYear()).slice(-2);
-            receiptId = `RCPT-${mm}${yy}-OFFLINE-${Date.now().toString().slice(-6)}`;
-          }
           const remarkParts: string[] = [`✨ Extra: ${r.service_name}`];
           if (remarks) remarkParts.push(remarks);
           if (disc > 0) remarkParts.push(`Discount ৳${disc.toLocaleString()}`);

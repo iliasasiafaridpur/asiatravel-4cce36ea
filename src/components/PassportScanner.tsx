@@ -352,7 +352,7 @@ export function PassportScanner({ onResult, compact }: Props) {
 
   return (
     <>
-    <div className={`flex gap-2 ${compact ? "" : "p-3 rounded-md border bg-muted/30"}`}>
+    <div className={`flex flex-wrap gap-2 ${compact ? "" : "p-3 rounded-md border bg-muted/30"}`}>
       <input
         ref={cameraRef}
         type="file"

@@ -229,7 +229,7 @@ export default function AccountingModule() {
       </div>
 
       <Tabs defaultValue="receive" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-5">
           <TabsTrigger value="receive">User Receive</TabsTrigger>
           <TabsTrigger value="expense">Expense</TabsTrigger>
           <TabsTrigger value="handover">Hand-over</TabsTrigger>
