@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Printer, ShieldOff, Users } from "lucide-react";
+import { HandCoins, Pencil, Plus, Printer, ShieldOff, Users, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,14 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateInput } from "@/components/ui/date-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { HrPayForm } from "@/components/hr/HrPayForm";
 import { HrHistory } from "@/components/hr/HrHistory";
+import { HrAvatar, shrinkPhoto } from "@/components/hr/HrAvatar";
+import { DailyAttendance, MonthSheet, printMonthSheet } from "@/components/hr/HrAttendance";
+import { PaymentActions, SalarySheet, monthSalary, printSalaryReport, printYearReport, type PayState } from "@/components/hr/HrSalary";
+import { HrProfile } from "@/components/hr/HrProfile";
 import { dhakaToday } from "@/lib/today";
-import {
-  SOURCE_LABEL, STATUS_LABEL, WEEKDAYS, money, monthEnd, monthLabel, outstandingAdvance, printPayslip, useHrAccess, useHrData,
-  weekdayOf, type AttStatus, type Employee, type Payment,
-} from "@/lib/hr";
+import { cn } from "@/lib/utils";
+import { SOURCE_LABEL, WEEKDAYS, money, monthLabel, outstandingAdvance, useHrAccess, useHrData, type Employee } from "@/lib/hr";
 
 export const Route = createFileRoute("/hr")({
   head: () => ({ meta: [{ title: "HR & Payroll — Travel Manager" }] }),
@@ -26,7 +26,6 @@ export const Route = createFileRoute("/hr")({
 });
 
 type Data = ReturnType<typeof useHrData>;
-type PayState = { kind: "advance" | "salary"; employeeId?: string; month?: string; editing?: Payment } | null;
 
 function HrPage() {
   const { allowed, loading } = useHrAccess();
@@ -45,28 +44,60 @@ function HrPage() {
 function HrContent() {
   const data = useHrData();
   const [pay, setPay] = useState<PayState>(null);
+  const [tab, setTab] = useState("overview");
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const profile = data.employees.find((e) => e.id === profileId);
+
   return (
-    <div className="space-y-4 p-3 md:p-4">
-      <h1 className="text-2xl font-bold flex items-center gap-2"><Users className="h-6 w-6 text-primary" />HR & Payroll</h1>
+    <div className="space-y-4 p-1 md:p-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2"><Users className="h-6 w-6 text-primary" />HR & Payroll</h1>
+          <p className="text-sm text-muted-foreground">
+            {new Date(dhakaToday() + "T00:00:00Z").toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" className="gap-1.5" onClick={() => setPay({ kind: "advance" })}><HandCoins className="h-4 w-4" />অ্যাডভান্স দিন</Button>
+          <Button className="gap-1.5" onClick={() => setPay({ kind: "salary" })}><Wallet className="h-4 w-4" />বেতন দিন</Button>
+        </div>
+      </div>
       {data.error && (
         <p className="rounded-md border border-rose-500/50 p-3 text-sm text-rose-500">
-          ডাটা লোড হয়নি: {data.error}. Supabase-এ HR-PAYROLL-SQL.sql চালানো হয়েছে কিনা দেখুন।
+          ডাটা লোড হয়নি: {data.error}. Supabase-এ HR-এর SQL ফাইল চালানো হয়েছে কিনা দেখুন।
         </p>
       )}
-      <Tabs defaultValue="employees">
-        <TabsList className="grid w-full h-auto grid-cols-3 sm:grid-cols-5">
-          <TabsTrigger value="employees">Employees</TabsTrigger>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="grid w-full h-auto grid-cols-3 md:grid-cols-6">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
+          <TabsTrigger value="salary">Salary Sheet</TabsTrigger>
           <TabsTrigger value="advance">Advance</TabsTrigger>
-          <TabsTrigger value="salary">Salary</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="employees">Employees</TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
         </TabsList>
-        <TabsContent value="employees"><Employees data={data} /></TabsContent>
-        <TabsContent value="attendance"><AttendanceTab data={data} /></TabsContent>
-        <TabsContent value="advance"><AdvanceTab data={data} setPay={setPay} /></TabsContent>
-        <TabsContent value="salary"><SalaryTab data={data} setPay={setPay} /></TabsContent>
-        <TabsContent value="history"><HrHistory /></TabsContent>
+        <TabsContent value="overview" className="space-y-3">
+          <Stats data={data} />
+          <DailyAttendance data={data} openProfile={setProfileId} />
+        </TabsContent>
+        <TabsContent value="attendance">
+          <MonthSheet data={data} openProfile={setProfileId} />
+        </TabsContent>
+        <TabsContent value="salary"><SalarySheet data={data} setPay={setPay} openProfile={setProfileId} /></TabsContent>
+        <TabsContent value="advance"><AdvanceTab data={data} setPay={setPay} openProfile={setProfileId} /></TabsContent>
+        <TabsContent value="employees"><Employees data={data} openProfile={setProfileId} /></TabsContent>
+        <TabsContent value="reports"><Reports data={data} /></TabsContent>
       </Tabs>
+
+      <Dialog open={!!profile} onOpenChange={(o) => !o && setProfileId(null)}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="sr-only">
+            <DialogTitle>{profile?.name ?? "Profile"}</DialogTitle>
+            <DialogDescription>স্টাফ প্রোফাইল</DialogDescription>
+          </DialogHeader>
+          {profile && <HrProfile data={data} emp={profile} />}
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!pay} onOpenChange={(o) => !o && setPay(null)}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -80,20 +111,71 @@ function HrContent() {
   );
 }
 
+function Stats({ data }: { data: Data }) {
+  const today = dhakaToday();
+  const month = today.slice(0, 7);
+  const todays = data.attendance.filter((a) => a.att_date === today);
+  const names = (s: string) => todays.filter((a) => a.status === s).map((a) => data.employees.find((e) => e.id === a.employee_id)?.name).filter(Boolean).join(", ") || "কেউ না";
+  const count = (s: string) => todays.filter((a) => a.status === s).length;
+  const sal = monthSalary(data, month);
+  const due = data.employees.reduce((s, e) => s + Math.max(0, outstandingAdvance(data.payments, e.id)), 0);
+  const items: [string, string, string, string][] = [
+    ["আজ উপস্থিত", String(count("present")), `মোট ${data.employees.filter((e) => e.is_active).length} জন`, "text-emerald-500"],
+    ["আজ অনুপস্থিত", String(count("absent")), names("absent"), "text-rose-500"],
+    ["আজ ছুটি", String(count("leave")), names("leave"), "text-amber-500"],
+    [`${monthLabel(month)} বেতন বাকি`, money(sal.dueTotal), `${sal.rows.length - sal.paidCount} জন বাকি`, "text-primary"],
+    ["বাকি অ্যাডভান্স", money(due), "বেতন থেকে কাটা হবে", ""],
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+      {items.map(([k, v, sub, c], i) => (
+        <div key={k} className={cn("rounded-xl border bg-card p-3 min-w-0", i === 4 && "col-span-2 lg:col-span-1")}>
+          <div className="text-xs text-muted-foreground">{k}</div>
+          <div className={cn("text-2xl font-bold", c)}>{v}</div>
+          <div className="text-xs text-muted-foreground truncate">{sub}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Reports({ data }: { data: Data }) {
+  const [month, setMonth] = useState(dhakaToday().slice(0, 7));
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border bg-card p-4 space-y-3">
+        <strong>এক ক্লিকে প্রিন্ট রিপোর্ট</strong>
+        <div className="w-44"><Input type="month" aria-label="মাস" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Button className="gap-1.5" onClick={() => printSalaryReport(data, month)}><Printer className="h-4 w-4" />বেতনের রিপোর্ট</Button>
+          <Button variant="secondary" className="gap-1.5" onClick={() => printMonthSheet(data, month)}><Printer className="h-4 w-4" />হাজিরা শিট</Button>
+          <Button variant="secondary" className="gap-1.5" onClick={() => printYearReport(data, month.slice(0, 4))}><Printer className="h-4 w-4" />বার্ষিক রিপোর্ট</Button>
+        </div>
+      </div>
+      <div className="rounded-xl border bg-card p-4 space-y-3">
+        <strong>History</strong>
+        <HrHistory />
+      </div>
+    </div>
+  );
+}
+
 const emptyForm = { name: "", mobile: "", designation: "", address: "", nid: "", join_date: "", monthly_salary: "", weekly_off: [5] as number[], is_active: true, note: "" };
 
-function Employees({ data }: { data: Data }) {
+function Employees({ data, openProfile }: { data: Data; openProfile: (id: string) => void }) {
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
-  const [profileId, setProfileId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const profile = data.employees.find((e) => e.id === profileId);
+  // undefined = photo unchanged
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  const [search, setSearch] = useState("");
 
   const open = (e: Employee | "new") => {
     setForm(e === "new" ? emptyForm : {
       name: e.name, mobile: e.mobile ?? "", designation: e.designation ?? "", address: e.address ?? "", nid: e.nid ?? "",
       join_date: e.join_date ?? "", monthly_salary: String(e.monthly_salary), weekly_off: e.weekly_off ?? [], is_active: e.is_active, note: e.note ?? "",
     });
+    setPhoto(undefined);
     setEditing(e);
   };
 
@@ -102,7 +184,7 @@ function Employees({ data }: { data: Data }) {
     if (!form.name.trim()) return toast.error("নাম দিন");
     if (!(Number(form.monthly_salary) > 0)) return toast.error("মাসিক বেতন দিন");
     setSaving(true);
-    const row = { ...form, name: form.name.trim(), monthly_salary: Number(form.monthly_salary), join_date: form.join_date || null };
+    const row = { ...form, name: form.name.trim(), monthly_salary: Number(form.monthly_salary), join_date: form.join_date || null, ...(photo !== undefined && { photo }) };
     const q = supabase.from("hr_employees" as never);
     const { error } = editing === "new" ? await q.insert(row as never) : await q.update(row as never).eq("id", editing.id);
     setSaving(false);
@@ -121,23 +203,30 @@ function Employees({ data }: { data: Data }) {
 
   return (
     <div className="space-y-3">
-      <Button className="gap-1.5" onClick={() => open("new")}><Plus className="h-4 w-4" />Add Employee</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button className="gap-1.5" onClick={() => open("new")}><Plus className="h-4 w-4" />Add Employee</Button>
+        <Input className="w-full sm:w-64" placeholder="নাম বা মোবাইল খুঁজুন" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </div>
       {!data.loading && data.employees.length === 0 && <p className="text-sm text-muted-foreground">এখনো কোনো কর্মী যোগ করা হয়নি।</p>}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {data.employees.map((e) => (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {data.employees.filter((e) => `${e.name} ${e.mobile ?? ""}`.toLowerCase().includes(search.trim().toLowerCase())).map((e) => (
           <Card key={e.id} className={e.is_active ? "" : "opacity-60"}>
-            <CardContent className="p-3 space-y-1">
-              <div className="flex items-start justify-between gap-2">
-                <button type="button" className="text-left min-w-0" onClick={() => setProfileId(e.id)}>
-                  <div className="font-semibold break-words text-primary underline-offset-2 hover:underline">{e.name}</div>
-                  <div className="text-xs text-muted-foreground">{e.designation || "—"} · {e.mobile || "—"}{!e.is_active && " · Inactive"}</div>
-                </button>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-start gap-3">
+                <HrAvatar emp={e} className="h-16 w-16 text-xl" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold break-words">{e.name}</div>
+                  <div className="text-xs text-muted-foreground">{e.designation || "—"}{!e.is_active && " · Inactive"}</div>
+                  <div className="text-xs text-muted-foreground">{e.mobile || "—"}</div>
+                </div>
                 <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => open(e)}><Pencil className="h-4 w-4" /></Button>
               </div>
-              <div className="text-sm flex justify-between"><span>Salary</span><b>{money(e.monthly_salary)}</b></div>
-              <div className="text-sm flex justify-between"><span>Advance due</span><b>{money(outstandingAdvance(data.payments, e.id))}</b></div>
-              <div className="text-xs text-muted-foreground">Weekly off: {e.weekly_off?.map((d) => WEEKDAYS[d]).join(", ") || "—"}</div>
-              <Button size="sm" variant="outline" className="w-full" onClick={() => setProfileId(e.id)}>View Profile & History</Button>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="rounded-md bg-muted/50 p-2"><div className="text-[11px] text-muted-foreground">বেতন</div><b>{money(e.monthly_salary)}</b></div>
+                <div className="rounded-md bg-muted/50 p-2"><div className="text-[11px] text-muted-foreground">বাকি অ্যাডভান্স</div><b>{money(outstandingAdvance(data.payments, e.id))}</b></div>
+              </div>
+              <div className="text-xs text-muted-foreground">সাপ্তাহিক ছুটি: {e.weekly_off?.map((d) => WEEKDAYS[d]).join(", ") || "—"}</div>
+              <Button variant="outline" className="w-full" onClick={() => openProfile(e.id)}>প্রোফাইল দেখুন</Button>
             </CardContent>
           </Card>
         ))}
@@ -150,6 +239,21 @@ function Employees({ data }: { data: Data }) {
             <DialogDescription>কর্মীর তথ্য দিন।</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <HrAvatar
+                className="h-20 w-20 text-2xl"
+                emp={{ ...(editing && editing !== "new" ? editing : ({ id: "new" } as Employee)), name: form.name || "?", photo: photo === undefined ? (editing && editing !== "new" ? editing.photo : null) : photo }}
+              />
+              <div className="space-y-1">
+                <Label className="text-xs">ছবি</Label>
+                <Input type="file" accept="image/*" onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  try { setPhoto(await shrinkPhoto(f)); } catch { toast.error("এই ছবিটা খোলা যায়নি, অন্য ছবি দিন"); }
+                }} />
+                <Button type="button" size="sm" variant="ghost" className="text-rose-500" onClick={() => setPhoto(null)}>ছবি সরান</Button>
+              </div>
+            </div>
             {field("Name *", "name")}
             {field("Monthly salary (৳) *", "monthly_salary", "number")}
             {field("Mobile", "mobile", "tel")}
@@ -180,106 +284,11 @@ function Employees({ data }: { data: Data }) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={!!profile} onOpenChange={(o) => !o && setProfileId(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          {profile && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{profile.name}</DialogTitle>
-                <DialogDescription>
-                  {[profile.designation, profile.mobile, profile.address, profile.nid && `NID ${profile.nid}`, profile.join_date && `Joined ${profile.join_date}`]
-                    .filter(Boolean).join(" · ") || "Profile"}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="text-sm flex flex-wrap gap-x-4">
-                <span>Salary: <b>{money(profile.monthly_salary)}</b></span>
-                <span>Advance due: <b>{money(outstandingAdvance(data.payments, profile.id))}</b></span>
-              </div>
-              <HrHistory employeeId={profile.id} />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
 
-function AttendanceTab({ data }: { data: Data }) {
-  const { user, profile } = useCurrentUser();
-  const [date, setDate] = useState(dhakaToday());
-  const [draft, setDraft] = useState<Record<string, AttStatus>>({});
-  const [saving, setSaving] = useState(false);
-
-  const saved = new Map(data.attendance.filter((a) => a.att_date === date).map((a) => [a.employee_id, a]));
-  const list = data.employees.filter((e) => saved.has(e.id) || (e.is_active && (!e.join_date || e.join_date <= date)));
-  const statusOf = (e: Employee): AttStatus | undefined =>
-    draft[e.id] ?? saved.get(e.id)?.status ?? (date && e.weekly_off?.includes(weekdayOf(date)) ? "weekly_off" : undefined);
-  const unmarked = list.filter((e) => !statusOf(e)).length;
-
-  const save = async () => {
-    if (saving || !date) return;
-    // Only rows that are new or changed, so "marked by" stays with whoever marked it.
-    const rows = list.flatMap((e) => {
-      const s = statusOf(e);
-      if (!s || saved.get(e.id)?.status === s) return [];
-      return [{ employee_id: e.id, att_date: date, status: s, marked_by: user?.id, marked_by_name: profile?.full_name ?? null, updated_at: new Date().toISOString() }];
-    });
-    if (!rows.length) return toast.info("নতুন কোনো পরিবর্তন নেই");
-    setSaving(true);
-    const { error } = await supabase.from("hr_attendance" as never).upsert(rows as never, { onConflict: "employee_id,att_date" });
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    toast.success("✓ হাজিরা সেভ হয়েছে");
-    await data.reload();
-    setDraft({});
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="w-48"><Label className="text-xs">Date</Label><DateInput value={date} onChange={(e) => { setDate(e.target.value); setDraft({}); }} /></div>
-        <Button variant="outline" onClick={() => setDraft(Object.fromEntries(list.map((e) => [e.id, statusOf(e) ?? "present"])))}>Mark rest Present</Button>
-      </div>
-      {date > dhakaToday() && <p className="text-xs text-amber-500">আপনি ভবিষ্যতের তারিখ বেছেছেন (আগাম Leave দেওয়ার জন্য)।</p>}
-      <div className="rounded-md border divide-y">
-        {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">No employees</p>}
-        {list.map((e) => (
-          <div key={e.id} className="p-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="font-medium break-words">{e.name}{!statusOf(e) && <span className="text-xs text-amber-500"> · not marked</span>}</div>
-            <div className="grid grid-cols-4 gap-1 sm:w-[420px]">
-              {(Object.keys(STATUS_LABEL) as AttStatus[]).map((s) => (
-                <Button key={s} size="sm" className="px-0.5 text-[11px] sm:text-xs" variant={statusOf(e) === s ? "default" : "outline"}
-                  onClick={() => setDraft({ ...draft, [e.id]: s })}>
-                  {s === "weekly_off" ? "Off Day" : STATUS_LABEL[s]}
-                </Button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      {unmarked > 0 && list.length > 0 && <p className="text-xs text-muted-foreground">{unmarked} জনের হাজিরা এখনো দেওয়া হয়নি।</p>}
-      <Button className="w-full sm:w-auto" onClick={save} disabled={saving || !list.length}>{saving ? "Saving…" : "Save Attendance"}</Button>
-    </div>
-  );
-}
-
-function PaymentActions({ data, p, setPay }: { data: Data; p: Payment; setPay: (s: PayState) => void }) {
-  const remove = async () => {
-    const { error } = await supabase.rpc("hr_delete_payment" as never, { _id: p.id } as never);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Deleted");
-    await data.reload();
-  };
-  return (
-    <div className="flex items-center gap-1">
-      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Edit"
-        onClick={() => setPay({ kind: p.kind, employeeId: p.employee_id, editing: p })}><Pencil className="h-3.5 w-3.5" /></Button>
-      <ConfirmDeleteButton allowOwner onConfirm={remove} />
-    </div>
-  );
-}
-
-function AdvanceTab({ data, setPay }: { data: Data; setPay: (s: PayState) => void }) {
+function AdvanceTab({ data, setPay, openProfile }: { data: Data; setPay: (s: PayState) => void; openProfile: (id: string) => void }) {
   const [month, setMonth] = useState(dhakaToday().slice(0, 7));
   const list = data.payments.filter((p) => p.kind === "advance" && p.pay_date.startsWith(month));
   const due = data.employees.reduce((s, e) => s + Math.max(0, outstandingAdvance(data.payments, e.id)), 0);
@@ -289,7 +298,15 @@ function AdvanceTab({ data, setPay }: { data: Data; setPay: (s: PayState) => voi
         <Button className="gap-1.5" onClick={() => setPay({ kind: "advance" })}><Plus className="h-4 w-4" />Give Advance</Button>
         <div className="w-44"><Label className="text-xs">Month</Label><Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
       </div>
-      <p className="text-sm">মোট বাকি অগ্রিম (সব কর্মী): <b>{money(due)}</b></p>
+      <div className="rounded-xl border bg-card p-3">
+        <div className="text-xs text-muted-foreground">মোট বাকি অ্যাডভান্স (সব স্টাফ)</div>
+        <div className="text-2xl font-bold">{money(due)}</div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {data.employees.filter((e) => outstandingAdvance(data.payments, e.id) > 0).map((e) => (
+            <Button key={e.id} size="sm" variant="outline" onClick={() => openProfile(e.id)}>{e.name}: {money(outstandingAdvance(data.payments, e.id))}</Button>
+          ))}
+        </div>
+      </div>
       <div className="rounded-md border divide-y">
         {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">No advance this month</p>}
         {list.map((p) => (
@@ -301,44 +318,6 @@ function AdvanceTab({ data, setPay }: { data: Data; setPay: (s: PayState) => voi
             <div className="flex items-center gap-1 shrink-0"><b>{money(p.amount)}</b><PaymentActions data={data} p={p} setPay={setPay} /></div>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function SalaryTab({ data, setPay }: { data: Data; setPay: (s: PayState) => void }) {
-  const [month, setMonth] = useState(dhakaToday().slice(0, 7));
-  const paid = new Map(data.payments.filter((p) => p.kind === "salary" && p.salary_month?.startsWith(month)).map((p) => [p.employee_id, p]));
-  const list = data.employees.filter((e) => paid.has(e.id) || (e.is_active && (!e.join_date || e.join_date <= monthEnd(month))));
-  return (
-    <div className="space-y-3">
-      <div className="w-44"><Label className="text-xs">Salary month</Label><Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
-      <p className="text-sm">{monthLabel(month)} — Paid: <b>{paid.size}/{list.length}</b> · Total paid: <b>{money([...paid.values()].reduce((s, p) => s + Number(p.amount), 0))}</b></p>
-      <div className="rounded-md border divide-y">
-        {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">No employees</p>}
-        {list.map((e) => {
-          const p = paid.get(e.id);
-          const absent = data.attendance.filter((a) => a.employee_id === e.id && a.status === "absent" && a.att_date.startsWith(month)).length;
-          return (
-            <div key={e.id} className="p-2 flex items-center justify-between gap-2 text-sm">
-              <div className="min-w-0">
-                <div className="font-medium break-words">{e.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {p ? `Paid ${money(p.amount)} · ${p.pay_date} · ${SOURCE_LABEL[p.source]}` : `Salary ${money(e.monthly_salary)} · Absent ${absent} · Advance due ${money(outstandingAdvance(data.payments, e.id))}`}
-                </div>
-              </div>
-              {p ? (
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Payslip"
-                    onClick={() => { if (!printPayslip(e, p)) toast.error("Popup block হয়েছে — অনুমতি দিন"); }}><Printer className="h-3.5 w-3.5" /></Button>
-                  <PaymentActions data={data} p={p} setPay={setPay} />
-                </div>
-              ) : (
-                <Button size="sm" className="shrink-0" onClick={() => setPay({ kind: "salary", employeeId: e.id, month })}>Pay</Button>
-              )}
-            </div>
-          );
-        })}
       </div>
     </div>
   );

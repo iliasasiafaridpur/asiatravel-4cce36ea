@@ -81,6 +81,7 @@ export function HrHistory({ employeeId }: { employeeId?: string }) {
         <span>Absent: <b>{count("absent")}</b></span>
         <span>Leave: <b>{count("leave")}</b></span>
         <span>Weekly Off: <b>{count("weekly_off")}</b></span>
+        <span>Holiday: <b>{count("holiday")}</b></span>
         <span>Advance: <b>{money(total("advance"))}</b></span>
         <span>Salary: <b>{money(total("salary"))}</b></span>
       </div>
