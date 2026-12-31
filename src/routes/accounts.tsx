@@ -44,7 +44,10 @@ export const Route = createFileRoute("/accounts")({
 });
 
 const METHODS = [...DUE_RECEIVE_METHODS];
-const EXPENSE_CATEGORIES = ["Office", "Transport", "Food", "Stationery", "Bill", "Other"];
+import { HrPayForm } from "@/components/hr/HrPayForm";
+import { useHrAccess } from "@/lib/hr";
+
+const EXPENSE_CATEGORIES = ["Office", "Transport", "Food", "Stationery", "Bill", "Salary", "Advance", "Other"];
 const RECEIVERS = ["MD Sir", "Office", "Bank Deposit", "Other"];
 const STATUS_EVENT_SOURCES = new Set(["status_event", "status_change", "status-delivery"]);
 
@@ -380,6 +383,7 @@ function AccountsPage() {
   const [eForm, setEForm] = useState({ entry_date: today(), category: "Office", purpose: "", amount: "", remarks: "" });
   const [iForm, setIForm] = useState({ entry_date: today(), passenger_name: "", amount: "", method: "Cash", remarks: "" });
   const [savingIncome, setSavingIncome] = useState(false);
+  const { allowed: hasHr } = useHrAccess();
   const [savingExpense, setSavingExpense] = useState(false);
 
 
@@ -900,6 +904,11 @@ function AccountsPage() {
       setSavingIncome(false);
     }
   };
+
+  // Salary / Advance go through HR & Payroll so they also show in the employee's history.
+  const hrKind: "salary" | "advance" | null = !hasHr ? null
+    : /^(salary|বেতন)$/i.test(eForm.category.trim()) ? "salary"
+    : /^(advance|অগ্রিম)$/i.test(eForm.category.trim()) ? "advance" : null;
 
   const deleteHand = async (id: string): Promise<void> => {
     const { data, error } = await supabase.from("cash_handovers").delete().eq("id", id).select("id").maybeSingle();
@@ -1599,7 +1608,7 @@ ${partySectionsHtml()}
                   <PencilLine className="h-4 w-4" /> ম্যানুয়াল এন্ট্রি
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-md">
+              <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>ম্যানুয়াল এন্ট্রি</DialogTitle>
                   <DialogDescription>সরাসরি আয় বা খরচ যোগ করুন।</DialogDescription>
@@ -1644,7 +1653,7 @@ ${partySectionsHtml()}
                   </TabsContent>
 
                   <TabsContent value="expense" className="space-y-3 mt-3">
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                       <div>
                         <Label className="text-xs">তারিখ</Label>
                         <DateInput value={eForm.entry_date} onChange={(e) => setEForm({ ...eForm, entry_date: e.target.value })} />
@@ -1654,6 +1663,11 @@ ${partySectionsHtml()}
                         <LookupSelect kind="expense_category" defaults={EXPENSE_CATEGORIES} value={eForm.category} onChange={(v) => setEForm({ ...eForm, category: v })} />
                       </div>
                     </div>
+                    {hrKind ? (
+                      <HrPayForm key={hrKind} kind={hrKind} date={eForm.entry_date}
+                        onDone={() => { setEForm({ entry_date: today(), category: "Office", purpose: "", amount: "", remarks: "" }); setManualOpen(false); void reload(true); }} />
+                    ) : (
+                    <>
                     <div>
                       <Label className="text-xs">উদ্দেশ্য</Label>
                       <Input placeholder="যেমন: চা-নাস্তা, স্ট্যাম্প" value={eForm.purpose} onChange={(e) => setEForm({ ...eForm, purpose: e.target.value })} />
@@ -1669,6 +1683,8 @@ ${partySectionsHtml()}
                     <DialogFooter>
                       <Button onClick={saveExpense} disabled={savingExpense} className="gap-1.5"><Plus className="h-4 w-4" />{savingExpense ? "সংরক্ষণ হচ্ছে..." : "খরচ সংরক্ষণ"}</Button>
                     </DialogFooter>
+                    </>
+                    )}
                   </TabsContent>
                 </Tabs>
               </DialogContent>

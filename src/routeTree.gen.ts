@@ -15,6 +15,7 @@ import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as ActionBoardRouteImport } from './routes/action-board'
 import { Route as BmetRouteImport } from './routes/bmet'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as HrRouteImport } from './routes/hr'
 import { Route as InvoiceRouteImport } from './routes/invoice'
 import { Route as KuwaitVisaRouteImport } from './routes/kuwait-visa'
 import { Route as MdPanelRouteImport } from './routes/md-panel'
@@ -59,6 +60,11 @@ const BmetRoute = BmetRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HrRoute = HrRouteImport.update({
+  id: '/hr',
+  path: '/hr',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvoiceRoute = InvoiceRouteImport.update({
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/action-board': typeof ActionBoardRoute
   '/bmet': typeof BmetRoute
   '/help': typeof HelpRoute
+  '/hr': typeof HrRoute
   '/invoice': typeof InvoiceRoute
   '/kuwait-visa': typeof KuwaitVisaRoute
   '/md-panel': typeof MdPanelRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/action-board': typeof ActionBoardRoute
   '/bmet': typeof BmetRoute
   '/help': typeof HelpRoute
+  '/hr': typeof HrRoute
   '/invoice': typeof InvoiceRoute
   '/kuwait-visa': typeof KuwaitVisaRoute
   '/md-panel': typeof MdPanelRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/action-board': typeof ActionBoardRoute
   '/bmet': typeof BmetRoute
   '/help': typeof HelpRoute
+  '/hr': typeof HrRoute
   '/invoice': typeof InvoiceRoute
   '/kuwait-visa': typeof KuwaitVisaRoute
   '/md-panel': typeof MdPanelRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/action-board'
     | '/bmet'
     | '/help'
+    | '/hr'
     | '/invoice'
     | '/kuwait-visa'
     | '/md-panel'
@@ -239,6 +249,7 @@ export interface FileRouteTypes {
     | '/action-board'
     | '/bmet'
     | '/help'
+    | '/hr'
     | '/invoice'
     | '/kuwait-visa'
     | '/md-panel'
@@ -262,6 +273,7 @@ export interface FileRouteTypes {
     | '/action-board'
     | '/bmet'
     | '/help'
+    | '/hr'
     | '/invoice'
     | '/kuwait-visa'
     | '/md-panel'
@@ -286,6 +298,7 @@ export interface RootRouteChildren {
   ActionBoardRoute: typeof ActionBoardRoute
   BmetRoute: typeof BmetRoute
   HelpRoute: typeof HelpRoute
+  HrRoute: typeof HrRoute
   InvoiceRoute: typeof InvoiceRoute
   KuwaitVisaRoute: typeof KuwaitVisaRoute
   MdPanelRoute: typeof MdPanelRoute
@@ -345,6 +358,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hr': {
+      id: '/hr'
+      path: '/hr'
+      fullPath: '/hr'
+      preLoaderRoute: typeof HrRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invoice': {
@@ -462,6 +482,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActionBoardRoute: ActionBoardRoute,
   BmetRoute: BmetRoute,
   HelpRoute: HelpRoute,
+  HrRoute: HrRoute,
   InvoiceRoute: InvoiceRoute,
   KuwaitVisaRoute: KuwaitVisaRoute,
   MdPanelRoute: MdPanelRoute,

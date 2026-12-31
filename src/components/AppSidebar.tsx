@@ -18,11 +18,13 @@ import {
   Package,
   NotebookText,
   BookUser,
+  Users,
 
 
 
 } from "lucide-react";
 import { useRole } from "@/hooks/useRole";
+import { useHrAccess } from "@/lib/hr";
 import {
   Sidebar,
   SidebarContent,
@@ -93,6 +95,7 @@ export function AppSidebar() {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(to + "/"));
   const { isMd, isAdmin } = useRole();
+  const { allowed: hasHr } = useHrAccess();
   const { isMobile, setOpenMobile } = useSidebar();
   const closeOnMobile = () => { if (isMobile) setOpenMobile(false); };
 
@@ -119,6 +122,12 @@ export function AppSidebar() {
         },
         ...NAV.slice(3),
       ];
+
+  // HR & Payroll: MD, or anyone switched on in User Management.
+  if (hasHr) {
+    const at = baseNav.findIndex((g) => g.group === "তালিকা");
+    baseNav.splice(at, 0, { group: "HR", items: [{ to: "/hr", title: "HR & Payroll", icon: Users, color: "text-rose-400", bg: "bg-rose-500/15" }] });
+  }
 
   // User Management is admin-only — hide it from everyone else.
   const nav = baseNav

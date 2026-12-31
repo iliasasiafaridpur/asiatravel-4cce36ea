@@ -47,6 +47,21 @@ function UsersPage() {
 
 
   const isAdmin = profile?.role === "admin";
+  // Loaded separately so the user list still works before the HR SQL has been run.
+  const [hrIds, setHrIds] = useState<Set<string> | null>(null);
+  const loadHr = async () => {
+    const { data, error } = await supabase.from("profiles").select("user_id,hr_access" as "user_id");
+    if (error) setHrIds(null);
+    else setHrIds(new Set((data as unknown as { user_id: string; hr_access: boolean }[]).filter((x) => x.hr_access).map((x) => x.user_id)));
+  };
+  const toggleHr = async (r: ProfileRow, v: boolean) => {
+    setBusy(true);
+    const { data, error } = await supabase.from("profiles").update({ hr_access: v } as never).eq("user_id", r.user_id).select("user_id");
+    if (error) toast.error(error.message);
+    else if (!data?.length) toast.error("অনুমতি বদলানো যায়নি");
+    else { toast.success(v ? "HR & Payroll চালু" : "HR & Payroll বন্ধ"); await loadHr(); }
+    setBusy(false);
+  };
 
   const load = async () => {
     const { data, error } = await supabase.from("profiles")
@@ -56,7 +71,7 @@ function UsersPage() {
     else setRows((data as ProfileRow[]) ?? []);
   };
 
-  useEffect(() => { if (isAdmin) void load(); }, [isAdmin]);
+  useEffect(() => { if (isAdmin) { void load(); void loadHr(); } }, [isAdmin]);
 
   if (loading) return <div className="p-6 text-muted-foreground">লোড হচ্ছে…</div>;
   if (!isAdmin) {
@@ -158,6 +173,7 @@ function UsersPage() {
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-center">Active</TableHead>
+                <TableHead className="text-center whitespace-nowrap">HR & Payroll</TableHead>
                 <TableHead className="text-right">পাসওয়ার্ড</TableHead>
               </TableRow>
 
@@ -198,6 +214,10 @@ function UsersPage() {
                   <TableCell className="text-center">
                     <Switch checked={r.is_active} disabled={busy}
                       onCheckedChange={(v) => toggleActive(r, v)} />
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Switch aria-label="HR & Payroll" checked={r.role === "md" || !!hrIds?.has(r.user_id)}
+                      disabled={busy || !hrIds || r.role === "md"} onCheckedChange={(v) => toggleHr(r, v)} />
                   </TableCell>
                   <TableCell className="text-right">
                     <Button variant="outline" size="sm" className="h-8"
