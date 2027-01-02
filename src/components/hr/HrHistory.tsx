@@ -1,3 +1,4 @@
+import { Secret } from "@/lib/salary-privacy";
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,7 @@ export function HrHistory({ employeeId }: { employeeId?: string }) {
     ...(type === "All" || type === "Attendance" || type === "Leave"
       ? att.filter((a) => type !== "Leave" || a.status === "leave").map((a) => ({
           key: a.id, date: a.att_date, id: a.employee_id, type: STATUS_LABEL[a.status], cls: STATUS_CLASS[a.status],
-          detail: a.marked_by_name ? `হাজিরা দিয়েছেন ${a.marked_by_name}` : "", amount: "",
+          detail: a.marked_by_name ? `হাজিরা দিয়েছেন ${a.marked_by_name}` : "", amount: "", secret: false,
         }))
       : []),
     ...(type === "All" || type === "Advance" || type === "Salary"
@@ -39,7 +40,7 @@ export function HrHistory({ employeeId }: { employeeId?: string }) {
           key: p.id, date: p.pay_date, id: p.employee_id, type: p.kind === "salary" ? "বেতন" : "অ্যাডভান্স",
           cls: p.kind === "salary" ? "text-emerald-500" : "text-orange-500",
           detail: [p.salary_month ? monthLabel(p.salary_month) : "", SOURCE_LABEL[p.source], p.paid_by_name ?? "", p.note ?? ""].filter(Boolean).join(" · "),
-          amount: money(p.amount),
+          amount: money(p.amount), secret: p.kind === "salary",
         }))
       : []),
   ].sort((a, b) => b.date.localeCompare(a.date) || nameOf(a.id).localeCompare(nameOf(b.id)));
@@ -48,6 +49,8 @@ export function HrHistory({ employeeId }: { employeeId?: string }) {
     printHtml(
       `${type === "All" ? "" : TYPE_BN[type] + " "}History — ${selected ? nameOf(selected) : "সব স্টাফ"} (${from || "…"} থেকে ${to || "…"})`,
       tableHtml(["তারিখ", "স্টাফ", "ধরন", "বিবরণ", "টাকা"], rows.map((r) => [r.date, nameOf(r.id), r.type, r.detail, r.amount]), [4]),
+      false,
+      rows.some((r) => r.secret),
     );
   };
 
@@ -82,7 +85,7 @@ export function HrHistory({ employeeId }: { employeeId?: string }) {
         <span>সাপ্তাহিক ছুটি: <b>{count("weekly_off")}</b></span>
         <span>সরকারি ছুটি: <b>{count("holiday")}</b></span>
         <span>অ্যাডভান্স: <b>{money(total("advance"))}</b></span>
-        <span>বেতন: <b>{money(total("salary"))}</b></span>
+        <span>বেতন: <Secret k={selected || "all"} className="font-bold">{money(total("salary"))}</Secret></span>
       </div>
       <div className="rounded-md border divide-y">
         {rows.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">কোনো তথ্য নেই</p>}
@@ -92,7 +95,7 @@ export function HrHistory({ employeeId }: { employeeId?: string }) {
               <div className="font-medium break-words">{nameOf(r.id)} · <span className={r.cls}>{r.type}</span></div>
               <div className="text-xs text-muted-foreground break-words">{r.date}{r.detail && ` · ${r.detail}`}</div>
             </div>
-            <b className="shrink-0">{r.amount}</b>
+            {r.secret ? <Secret k={r.id} className="shrink-0 font-bold">{r.amount}</Secret> : <b className="shrink-0">{r.amount}</b>}
           </div>
         ))}
         {rows.length > 500 && <p className="p-2 text-center text-xs text-muted-foreground">প্রথম ৫০০টি দেখানো হচ্ছে — তারিখ ছোট করুন, অথবা Print দিন।</p>}

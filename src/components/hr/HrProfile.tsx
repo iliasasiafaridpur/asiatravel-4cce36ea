@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HrAvatar } from "@/components/hr/HrAvatar";
 import { HrHistory } from "@/components/hr/HrHistory";
+import { Secret } from "@/lib/salary-privacy";
 import { payslip } from "@/components/hr/HrSalary";
 import { dhakaToday } from "@/lib/today";
 import { cn } from "@/lib/utils";
@@ -59,6 +60,8 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
         "<h3>বেতনের হিসাব</h3>" +
         tableHtml(["মাস", "দেওয়ার তারিখ", "বেতন", "নিট"], salaries.map((p) => [monthLabel(p.salary_month ?? p.pay_date), p.pay_date, money(p.base_salary), money(p.amount)])) +
         signHtml(["স্টাফ", "ম্যানেজার", "এমডি"]),
+      false,
+      true,
     );
   };
 
@@ -74,7 +77,7 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
           </div>
         </div>
         <div className="flex gap-6">
-          <div><div className="text-xs text-muted-foreground">মাসিক বেতন</div><b className="text-lg">{money(emp.monthly_salary)}</b></div>
+          <div><div className="text-xs text-muted-foreground">মাসিক বেতন</div><Secret k={emp.id} className="text-lg font-bold">{money(emp.monthly_salary)}</Secret></div>
           <div><div className="text-xs text-muted-foreground">বাকি অ্যাডভান্স</div><b className="text-lg">{money(due)}</b></div>
         </div>
       </div>
@@ -122,7 +125,7 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
             {salaries.map((p) => (
               <div key={p.id} className="flex items-center justify-between gap-2 p-2 text-sm">
                 <div><div>{monthLabel(p.salary_month ?? p.pay_date)}</div><div className="text-xs text-muted-foreground">{p.pay_date} · {SOURCE_LABEL[p.source]}</div></div>
-                <div className="flex items-center gap-2"><b>{money(p.amount)}</b>
+                <div className="flex items-center gap-2"><Secret k={emp.id} className="font-bold">{money(p.amount)}</Secret>
                   <Button size="sm" variant="outline" className="gap-1" onClick={() => payslip(emp, p)}><Printer className="h-3.5 w-3.5" />স্লিপ</Button>
                 </div>
               </div>

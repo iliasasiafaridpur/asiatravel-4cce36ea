@@ -2,6 +2,8 @@
 export interface ReportDoc { title: string; body: string; landscape?: boolean }
 export interface ReportRequest {
   period?: { type: "month" | "year"; value: string };
+  /** Contains salary figures: the viewer asks before showing them. */
+  salary?: boolean;
   make: (period: string) => ReportDoc;
 }
 

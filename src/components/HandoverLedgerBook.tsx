@@ -1,4 +1,5 @@
 import { dhakaToday } from "@/lib/today";
+import { MASK, Secret, isSalaryExpense, salaryKey, salaryShown } from "@/lib/salary-privacy";
 import { useEffect, useId, useMemo, useState } from "react";
 import { routeOnly, tripDatesLine } from "@/lib/trip";
 import { resolveHandoverPassports } from "@/lib/handover-passports";
@@ -269,7 +270,7 @@ export function HandoverLedgerInline({
       if (ids.length > 0) {
         const { data: expData } = await fetchAllRows<Expense>(() => supabase
           .from("cash_expenses")
-          .select("id,expense_id,entry_date,amount,category,purpose,remarks,spent_by_name,handover_id,created_at,linked_source_table")
+          .select("id,expense_id,entry_date,amount,category,purpose,remarks,spent_by_name,handover_id,created_at,linked_source_table,linked_source_id")
           .in("handover_id", ids)
           .order("created_at", { ascending: true }));
         exps = expData;
@@ -1258,7 +1259,7 @@ function buildHandoverSlipBody(args: {
       <td class="nw">${esc(e.category || "—")}</td>
       <td>${esc(e.purpose || "—")}${e.remarks ? `<span class="sub">📝 ${esc(e.remarks)}</span>` : ""}</td>
       <td class="nw">${esc(e.spent_by_name || "—")}</td>
-      <td class="r nw rose b">−${esc(fmt(e.amount))}</td>
+      <td class="r nw rose b">${isSalaryExpense(e) && !salaryShown(salaryKey(e)) ? MASK : `−${esc(fmt(e.amount))}`}</td>
     </tr>`).join("");
 
   const title = buildFileTitle(
@@ -2216,7 +2217,7 @@ function HandoverCard({
                     </td>
                     <td className="px-3 py-2 align-top text-xs text-muted-foreground">{e.spent_by_name || "—"}</td>
                     <td className="px-3 py-2 text-right align-top tabular-nums font-bold text-rose-600 dark:text-rose-400">
-                      −{fmt(e.amount)}
+                      {isSalaryExpense(e) ? <Secret k={salaryKey(e)}>−{fmt(e.amount)}</Secret> : <>−{fmt(e.amount)}</>}
                     </td>
                   </tr>
                 ))}

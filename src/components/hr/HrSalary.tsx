@@ -8,6 +8,7 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { HrAvatar } from "@/components/hr/HrAvatar";
 import { dhakaToday } from "@/lib/today";
 import { showReport } from "@/lib/hr-report";
+import { MASK, SalaryEye, Secret, useSalaryShown } from "@/lib/salary-privacy";
 import { cn } from "@/lib/utils";
 import {
   downloadCsv, money, monthEnd, monthLabel, printPayslip, salaryRow, signHtml, summaryHtml, tableHtml, worksOn,
@@ -64,7 +65,7 @@ function salaryDoc(data: Data, month: string) {
   return { title: `বেতনের রিপোর্ট — ${monthLabel(month)}`, body };
 }
 export const printSalaryReport = (data: Data, month: string) =>
-  showReport({ period: { type: "month", value: month }, make: (m) => salaryDoc(data, m) });
+  showReport({ salary: true, period: { type: "month", value: month }, make: (m) => salaryDoc(data, m) });
 
 export function yearSalary(data: Data, year: string) {
   const now = dhakaToday();
@@ -92,7 +93,7 @@ function yearDoc(data: Data, year: string) {
   return { title: `বার্ষিক বেতন রিপোর্ট — ${year}`, body, landscape: true };
 }
 export const printYearReport = (data: Data, year: string) =>
-  showReport({ period: { type: "year", value: year }, make: (y) => yearDoc(data, y) });
+  showReport({ salary: true, period: { type: "year", value: year }, make: (y) => yearDoc(data, y) });
 
 export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay: (s: PayState) => void; openProfile: (id: string) => void }) {
   const [view, setView] = useState<"month" | "year">("month");
@@ -100,6 +101,10 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
   const [year, setYear] = useState(dhakaToday().slice(0, 4));
   const s = monthSalary(data, month);
   const y = yearSalary(data, year);
+  const shown = useSalaryShown();
+  const pay = (id: string, v: number) => (shown(id) ? money(v) : MASK);
+  const optional = (id: string, v: number) => (v ? pay(id, v) : "—");
+  const plain = (id: string, v: number) => (!v ? "—" : shown(id) ? v.toLocaleString("en-IN") : "••••");
 
   const excel = () =>
     view === "month"
@@ -137,13 +142,14 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
         <Button variant="outline" className="gap-1.5" onClick={() => (view === "month" ? printSalaryReport(data, month) : printYearReport(data, year))}>
           <Printer className="h-4 w-4" />রিপোর্ট দেখুন
         </Button>
+        <SalaryEye k="all" label="সব বেতন দেখুন" className="sm:ml-auto" />
       </div>
 
       {view === "month" ? (
         <>
           <div className="grid gap-2 sm:grid-cols-3">
             {([["মোট দিতে হবে", s.sum("net"), ""], [`দেওয়া হয়েছে (${s.paidCount} জন)`, s.paidTotal, "text-emerald-500"], [`বাকি (${s.rows.length - s.paidCount} জন)`, s.dueTotal, "text-amber-500"]] as const).map(([k, v, c]) => (
-              <div key={k} className="rounded-xl border bg-card p-3"><div className="text-xs text-muted-foreground">{k}</div><div className={cn("text-2xl font-bold", c)}>{money(v)}</div></div>
+              <div key={k} className="rounded-xl border bg-card p-3"><div className="text-xs text-muted-foreground">{k}</div><div className={cn("text-2xl font-bold", c)}>{pay("all", v)}</div></div>
             ))}
           </div>
           {s.rows.length === 0 && <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">কোনো স্টাফ নেই</p>}
@@ -151,13 +157,16 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
           <div className="space-y-2 lg:hidden">
             {s.rows.map((r) => (
               <div key={r.emp.id} className="rounded-xl border bg-card p-3 space-y-2">
-                <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => openProfile(r.emp.id)}>
-                  <HrAvatar emp={r.emp} />
-                  <div className="min-w-0 flex-1"><div className="font-semibold break-words">{r.emp.name}</div><div className="text-xs text-muted-foreground">বেতন {money(r.base)}</div></div>
-                  <div className="text-right"><div className="text-[11px] text-muted-foreground">হাতে পাবে</div><b className="text-lg">{money(r.net)}</b></div>
-                </button>
+                <div className="flex w-full items-center gap-3">
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => openProfile(r.emp.id)}>
+                    <HrAvatar emp={r.emp} />
+                    <div className="min-w-0 flex-1"><div className="font-semibold break-words">{r.emp.name}</div><div className="text-xs text-muted-foreground">বেতন {pay(r.emp.id, r.base)}</div></div>
+                  </button>
+                  <div className="text-right"><div className="text-[11px] text-muted-foreground">হাতে পাবে</div><b className="text-lg whitespace-nowrap">{pay(r.emp.id, r.net)}</b></div>
+                  <SalaryEye k={r.emp.id} />
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span>Absent {cut(r.absent)} · অ্যাডভান্স {cut(r.advance)}{r.other ? ` · অন্য ${money(r.other)}` : ""} · বোনাস {cut(r.bonus)}</span>
+                  <span>Absent {optional(r.emp.id, r.absent)} · অ্যাডভান্স {cut(r.advance)}{r.other ? ` · অন্য ${pay(r.emp.id, r.other)}` : ""} · বোনাস {optional(r.emp.id, r.bonus)}</span>
                   <div className="ml-auto">{action(r)}</div>
                 </div>
               </div>
@@ -174,18 +183,18 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
                       <td className="p-2 text-left">
                         <button type="button" className="flex items-center gap-2 text-left font-semibold" onClick={() => openProfile(r.emp.id)}><HrAvatar emp={r.emp} className="h-9 w-9" />{r.emp.name}</button>
                       </td>
-                      <td className="p-2">{money(r.base)}</td>
-                      <td className="p-2 text-rose-400">{cut(r.absent)}</td>
+                      <td className="p-2 whitespace-nowrap">{pay(r.emp.id, r.base)}<SalaryEye k={r.emp.id} className="ml-1 align-middle" /></td>
+                      <td className="p-2 text-rose-400">{optional(r.emp.id, r.absent)}</td>
                       <td className="p-2 text-rose-400">{cut(r.advance)}</td>
-                      <td className="p-2 text-rose-400">{cut(r.other)}</td>
-                      <td className="p-2 text-emerald-500">{cut(r.bonus)}</td>
-                      <td className="p-2 text-base font-bold">{money(r.net)}</td>
+                      <td className="p-2 text-rose-400">{optional(r.emp.id, r.other)}</td>
+                      <td className="p-2 text-emerald-500">{optional(r.emp.id, r.bonus)}</td>
+                      <td className="p-2 text-base font-bold whitespace-nowrap">{pay(r.emp.id, r.net)}</td>
                       <td className="p-2">{action(r)}</td>
                     </tr>
                   ))}
                   <tr className="font-bold">
                     <td className="p-3 text-left">মোট</td>
-                    {(["base", "absent", "advance", "other", "bonus", "net"] as const).map((k) => <td key={k} className="p-2">{money(s.sum(k))}</td>)}
+                    {(["base", "absent", "advance", "other", "bonus", "net"] as const).map((k) => <td key={k} className="p-2">{k === "advance" ? money(s.sum(k)) : pay("all", s.sum(k))}</td>)}
                     <td />
                   </tr>
                 </tbody>
@@ -200,15 +209,15 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
             <tbody>
               {y.rows.map((r) => (
                 <tr key={r.emp.id} className="border-b">
-                  <td className="sticky left-0 bg-card p-2 text-left font-semibold">{r.emp.name}</td>
-                  {r.cells.map((v, i) => <td key={i} className="p-2">{v ? v.toLocaleString("en-IN") : "—"}</td>)}
-                  <td className="p-2 font-bold">{money(r.total)}</td><td className="p-2">{money(r.advance)}</td>
+                  <td className="sticky left-0 bg-card p-2 text-left font-semibold">{r.emp.name}<SalaryEye k={r.emp.id} className="ml-1 align-middle" /></td>
+                  {r.cells.map((v, i) => <td key={i} className="p-2">{plain(r.emp.id, v)}</td>)}
+                  <td className="p-2 font-bold whitespace-nowrap">{pay(r.emp.id, r.total)}</td><td className="p-2">{money(r.advance)}</td>
                 </tr>
               ))}
               <tr className="font-bold">
                 <td className="sticky left-0 bg-card p-2 text-left">মোট</td>
-                {y.months.map((m, i) => <td key={m} className="p-2">{y.rows.reduce((a, r) => a + r.cells[i], 0).toLocaleString("en-IN")}</td>)}
-                <td className="p-2">{money(y.rows.reduce((a, r) => a + r.total, 0))}</td><td className="p-2">{money(y.rows.reduce((a, r) => a + r.advance, 0))}</td>
+                {y.months.map((m, i) => <td key={m} className="p-2">{plain("all", y.rows.reduce((a, r) => a + r.cells[i], 0))}</td>)}
+                <td className="p-2">{pay("all", y.rows.reduce((a, r) => a + r.total, 0))}</td><td className="p-2">{money(y.rows.reduce((a, r) => a + r.advance, 0))}</td>
               </tr>
             </tbody>
           </table>

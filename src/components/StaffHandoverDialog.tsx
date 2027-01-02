@@ -1,4 +1,5 @@
 import { dhakaToday } from "@/lib/today";
+import { MASK, Secret, isSalaryExpense, salaryKey, salaryShown } from "@/lib/salary-privacy";
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -148,7 +149,7 @@ export function StaffHandoverDialog({
           .order("created_at", { ascending: false }),
         supabase
           .from("cash_expenses")
-          .select("id,expense_id,amount,category,purpose,entry_date,created_at,linked_source_table")
+          .select("id,expense_id,amount,category,purpose,entry_date,created_at,linked_source_table,linked_source_id")
           .eq("spent_by", user.id)
           .lte("entry_date", closingDate)
           .is("handover_id", null)
@@ -382,7 +383,7 @@ export function StaffHandoverDialog({
     const expenseRows = expenses
       .map(
         (e) =>
-          `<tr><td style="padding:5px 12px;border-bottom:1px solid #f1f1f1;">${e.category}${e.purpose ? ` — ${e.purpose}` : ""}</td><td style="padding:5px 12px;border-bottom:1px solid #f1f1f1;text-align:right;color:#dc2626;">− ৳ ${Number(e.amount || 0).toLocaleString()}</td></tr>`
+          `<tr><td style="padding:5px 12px;border-bottom:1px solid #f1f1f1;">${e.category}${e.purpose ? ` — ${e.purpose}` : ""}</td><td style="padding:5px 12px;border-bottom:1px solid #f1f1f1;text-align:right;color:#dc2626;">${isSalaryExpense(e) && !salaryShown(salaryKey(e)) ? MASK : `− ৳ ${Number(e.amount || 0).toLocaleString()}`}</td></tr>`
       )
       .join("");
     return `
@@ -610,7 +611,7 @@ export function StaffHandoverDialog({
                       </div>
                     </div>
                     <div className="tabular-nums font-semibold text-rose-600 dark:text-rose-400">
-                      −{fmt(Number(e.amount))}
+                      {isSalaryExpense(e) ? <Secret k={salaryKey(e)}>−{fmt(Number(e.amount))}</Secret> : <>−{fmt(Number(e.amount))}</>}
                     </div>
                   </div>
                 ))

@@ -16,6 +16,7 @@ import { HrAvatar, shrinkPhoto } from "@/components/hr/HrAvatar";
 import { DailyAttendance, MonthSheet, printMonthSheet } from "@/components/hr/HrAttendance";
 import { PaymentActions, SalarySheet, monthSalary, printSalaryReport, printYearReport, type PayState } from "@/components/hr/HrSalary";
 import { HrProfile } from "@/components/hr/HrProfile";
+import { MASK, SalaryEye, Secret, useSalaryShown } from "@/lib/salary-privacy";
 import { dhakaToday } from "@/lib/today";
 import { cn } from "@/lib/utils";
 import { SOURCE_LABEL, WEEKDAYS, advanceSchedule, money, monthLabel, outstandingAdvance, printAdvanceReceipt, printHtml, signHtml, tableHtml, useHrAccess, useHrData, type Employee } from "@/lib/hr";
@@ -57,7 +58,8 @@ function HrContent() {
             {new Date(dhakaToday() + "T00:00:00Z").toLocaleDateString("bn-BD", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <SalaryEye k="all" label="বেতন দেখুন" />
           <Button variant="outline" className="gap-1.5" onClick={() => setPay({ kind: "advance" })}><HandCoins className="h-4 w-4" />অ্যাডভান্স দিন</Button>
           <Button className="gap-1.5" onClick={() => setPay({ kind: "salary" })}><Wallet className="h-4 w-4" />বেতন দিন</Button>
         </div>
@@ -118,12 +120,13 @@ function Stats({ data }: { data: Data }) {
   const names = (s: string) => todays.filter((a) => a.status === s).map((a) => data.employees.find((e) => e.id === a.employee_id)?.name).filter(Boolean).join(", ") || "কেউ না";
   const count = (s: string) => todays.filter((a) => a.status === s).length;
   const sal = monthSalary(data, month);
+  const shown = useSalaryShown();
   const due = data.employees.reduce((s, e) => s + Math.max(0, outstandingAdvance(data.payments, e.id)), 0);
   const items: [string, string, string, string][] = [
     ["আজ উপস্থিত", String(count("present")), `মোট ${data.employees.filter((e) => e.is_active).length} জন`, "text-emerald-500"],
     ["আজ অনুপস্থিত", String(count("absent")), names("absent"), "text-rose-500"],
     ["আজ ছুটি", String(count("leave")), names("leave"), "text-amber-500"],
-    [`${monthLabel(month)} বেতন বাকি`, money(sal.dueTotal), `${sal.rows.length - sal.paidCount} জন বাকি`, "text-primary"],
+    [`${monthLabel(month)} বেতন বাকি`, shown("all") ? money(sal.dueTotal) : MASK, `${sal.rows.length - sal.paidCount} জন বাকি`, "text-primary"],
     ["বাকি অ্যাডভান্স", money(due), "বেতন থেকে কাটা হবে", ""],
   ];
   return (
@@ -169,6 +172,7 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
   // undefined = photo unchanged
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const shown = useSalaryShown();
 
   const open = (e: Employee | "new") => {
     setForm(e === "new" ? emptyForm : {
@@ -222,7 +226,7 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
                 <Button size="icon" variant="ghost" aria-label="বদলান" onClick={() => open(e)}><Pencil className="h-4 w-4" /></Button>
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm">
-                <div className="rounded-md bg-muted/50 p-2"><div className="text-[11px] text-muted-foreground">বেতন</div><b>{money(e.monthly_salary)}</b></div>
+                <div className="rounded-md bg-muted/50 p-2"><div className="text-[11px] text-muted-foreground">বেতন</div><Secret k={e.id} className="font-bold">{money(e.monthly_salary)}</Secret></div>
                 <div className="rounded-md bg-muted/50 p-2"><div className="text-[11px] text-muted-foreground">বাকি অ্যাডভান্স</div><b>{money(outstandingAdvance(data.payments, e.id))}</b></div>
               </div>
               <div className="text-xs text-muted-foreground">সাপ্তাহিক ছুটি: {e.weekly_off?.map((d) => WEEKDAYS[d]).join(", ") || "—"}</div>
@@ -255,7 +259,15 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
               </div>
             </div>
             {field("নাম *", "name")}
-            {field("মাসিক বেতন (৳) *", "monthly_salary", "number")}
+            <div>
+              <Label className="text-xs">মাসিক বেতন (৳) *</Label>
+              <div className="flex items-center gap-1">
+                <Input type="number" inputMode="numeric" autoComplete="off" value={form.monthly_salary}
+                  className={cn(editing && editing !== "new" && !shown(editing.id) && "[-webkit-text-security:disc]")}
+                  onChange={(e) => setForm({ ...form, monthly_salary: e.target.value })} />
+                {editing && editing !== "new" && <SalaryEye k={editing.id} />}
+              </div>
+            </div>
             {field("মোবাইল", "mobile", "tel")}
             {field("পদবি", "designation")}
             <div><Label className="text-xs">যোগদানের তারিখ</Label><DateInput value={form.join_date} onChange={(e) => setForm({ ...form, join_date: e.target.value })} /></div>

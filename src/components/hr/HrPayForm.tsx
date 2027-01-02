@@ -8,6 +8,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dhakaToday } from "@/lib/today";
 import { cn } from "@/lib/utils";
+import { MASK, SalaryEye, useSalaryShown } from "@/lib/salary-privacy";
 import { HrAvatar } from "@/components/hr/HrAvatar";
 import { SOURCE_LABEL, advanceSchedule, money, outstandingAdvance, useHrData, type Payment } from "@/lib/hr";
 
@@ -36,6 +37,7 @@ export function HrPayForm(props: Props) {
   const [otherDed, setOtherDed] = useState(editing?.other_deduction ? String(editing.other_deduction) : "");
   const [bonus, setBonus] = useState(editing?.bonus ? String(editing.bonus) : "");
   const [saving, setSaving] = useState(false);
+  const shown = useSalaryShown();
 
   if (loading) return <p className="text-sm text-muted-foreground py-4">Loading…</p>;
   if (error) return <p className="text-sm text-rose-500 py-4">{error}</p>;
@@ -86,10 +88,12 @@ export function HrPayForm(props: Props) {
     props.onDone();
   };
 
-  const num = (label: string, value: string, set: (v: string) => void) => (
+  const open = !!emp && shown(emp.id);
+  const pay = (v: number) => (open ? money(v) : MASK);
+  const num = (label: string, value: string, set: (v: string) => void, secret = false) => (
     <div>
       <Label className="text-xs">{label}</Label>
-      <Input type="number" inputMode="numeric" min={0} placeholder="0" value={value} onChange={(e) => set(e.target.value)} />
+      <Input type="number" inputMode="numeric" min={0} placeholder="0" autoComplete="off" className={cn(secret && !open && "[-webkit-text-security:disc]")} value={value} onChange={(e) => set(e.target.value)} />
     </div>
   );
 
@@ -111,7 +115,8 @@ export function HrPayForm(props: Props) {
       {emp && (
         <div className="flex items-center gap-3 rounded-md border p-2">
           <HrAvatar emp={emp} />
-          <div className="min-w-0 text-sm"><div className="font-semibold break-words">{emp.name}</div><div className="text-xs text-muted-foreground">{emp.designation || "—"} · বেতন {money(emp.monthly_salary)}</div></div>
+          <div className="min-w-0 flex-1 text-sm"><div className="font-semibold break-words">{emp.name}</div><div className="text-xs text-muted-foreground">{emp.designation || "—"} · বেতন {pay(Number(emp.monthly_salary))}</div></div>
+          <SalaryEye k={emp.id} />
         </div>
       )}
 
@@ -150,22 +155,22 @@ export function HrPayForm(props: Props) {
               <div className="flex justify-between"><span>আগের বাকি</span><b>{money(outstanding)}</b></div>
               <div className="flex justify-between"><span>দেওয়ার পর মোট বাকি</span><b>{money(newDue)}</b></div>
               {inst > 0 && Number(amount) > 0 && <div className="flex justify-between text-muted-foreground"><span>কিস্তি শেষ হতে</span><span>{Math.ceil(Number(amount) / inst)} মাস</span></div>}
-              {newDue > base && <p className="text-xs text-amber-500">⚠ মোট বাকি এক মাসের বেতনের ({money(base)}) চেয়ে বেশি হবে।</p>}
+              {newDue > base && <p className="text-xs text-amber-500">⚠ মোট বাকি এক মাসের বেতনের ({pay(base)}) চেয়ে বেশি হবে।</p>}
             </div>
           )}
         </>
       ) : (
         emp && (
           <>
-            <div className="rounded-md border p-2 text-sm flex justify-between"><span>মাসিক বেতন</span><b>{money(base)}</b></div>
+            <div className="rounded-md border p-2 text-sm flex justify-between"><span>মাসিক বেতন</span><b>{pay(base)}</b></div>
             <div className="grid grid-cols-2 gap-2">
-              {num(`অনুপস্থিতি কাটা (${absentDays} দিন)`, absentValue, setAbsentDed)}
+              {num(`অনুপস্থিতি কাটা (${absentDays} দিন)`, absentValue, setAbsentDed, true)}
               {num(`অ্যাডভান্স কাটা (বাকি ${money(outstanding)})`, advanceValue, setAdvanceDed)}
-              {num("অন্য কাটা", otherDed, setOtherDed)}
-              {num("বোনাস", bonus, setBonus)}
+              {num("অন্য কাটা", otherDed, setOtherDed, true)}
+              {num("বোনাস", bonus, setBonus, true)}
             </div>
             <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2 flex justify-between">
-              <span>হাতে পাবে</span><b className={net < 0 ? "text-rose-500" : ""}>{money(net)}</b>
+              <span>হাতে পাবে</span><b className={net < 0 ? "text-rose-500" : ""}>{pay(net)}</b>
             </div>
           </>
         )

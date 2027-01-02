@@ -1,4 +1,5 @@
 import { dhakaToday } from "@/lib/today";
+import { Secret, isSalaryExpense, salaryKey } from "@/lib/salary-privacy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { routeOnly, tripDatesLine } from "@/lib/trip";
 import { resolveHandoverPassports } from "@/lib/handover-passports";
@@ -468,7 +469,7 @@ function MyHandoverPage() {
           .order("created_at", { ascending: false }),
         supabase
           .from("cash_expenses")
-          .select("id,expense_id,amount,category,purpose,entry_date,created_at,linked_source_table")
+          .select("id,expense_id,amount,category,purpose,entry_date,created_at,linked_source_table,linked_source_id")
           .eq("spent_by", user.id)
           .lte("entry_date", closingDate)
           .is("handover_id", null)
@@ -968,7 +969,7 @@ function MyHandoverPage() {
                         </div>
                       </div>
                       <div className="text-sm tabular-nums font-semibold text-rose-600 dark:text-rose-400">
-                        −{fmt(Number(e.amount))}
+                        {isSalaryExpense(e) ? <Secret k={salaryKey(e)}>−{fmt(Number(e.amount))}</Secret> : <>−{fmt(Number(e.amount))}</>}
                       </div>
                     </div>
                   ))

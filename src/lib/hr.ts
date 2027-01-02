@@ -114,8 +114,8 @@ export function reportDocument({ title, body, landscape }: ReportDoc) {
 }
 
 /** Opens the on-screen preview; the user prints from there. */
-export function printHtml(title: string, body: string, landscape = false) {
-  showReport({ make: () => ({ title, body, landscape }) });
+export function printHtml(title: string, body: string, landscape = false, salary = false) {
+  showReport({ salary, make: () => ({ title, body, landscape }) });
   return true;
 }
 
@@ -182,6 +182,8 @@ export function printPayslip(emp: Employee, p: Payment) {
       ["বোনাস", Number(p.bonus) ? "+ " + money(p.bonus) : "—"],
       ["হাতে দেওয়া হলো", money(p.amount)],
     ], [1], true) + (p.note ? `<p>মন্তব্য: ${esc(p.note)}</p>` : "") + signHtml(["স্টাফ", "অনুমোদনকারী"]),
+    false,
+    true,
   );
 }
 

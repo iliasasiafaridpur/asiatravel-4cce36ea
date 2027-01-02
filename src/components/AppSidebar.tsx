@@ -66,6 +66,9 @@ const NAV: NavItem[] = [
   { to: "/settings", title: "Settings", icon: SettingsIcon, color: "text-slate-300", bg: "bg-slate-500/20" },
 ];
 
+// A thin line and a little space before these menus groups the list without headings.
+const GROUP_STARTS = new Set(["/tickets", "/agency-ledger", "/accounts", "/help"]);
+
 export function AppSidebar() {
   const path = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (to: string) => (to === "/" ? path === "/" : path === to || path.startsWith(to + "/"));
@@ -100,18 +103,18 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
                 {items.map((item) => (
-                  <SidebarMenuItem key={item.to}>
+                  <SidebarMenuItem key={item.to} className={GROUP_STARTS.has(item.to) ? "mt-1 border-t border-sidebar-border pt-1" : undefined}>
                     <SidebarMenuButton
                       asChild
                       isActive={isActive(item.to)}
                       tooltip={item.title}
-                      className="h-8 group-data-[collapsible=icon]:!size-11 group-data-[collapsible=icon]:!p-1.5 data-[active=true]:bg-primary/20 data-[active=true]:text-primary data-[active=true]:font-semibold data-[active=true]:ring-1 data-[active=true]:ring-primary/40 data-[active=true]:shadow-[0_0_12px_-2px_var(--primary)] data-[active=true]:border-l-4 data-[active=true]:border-primary"
+                      className="h-[clamp(28px,calc((100dvh-180px)/18),40px)] text-[15px] group-data-[collapsible=icon]:!size-11 group-data-[collapsible=icon]:!p-1.5 data-[active=true]:bg-primary/20 data-[active=true]:text-primary data-[active=true]:font-semibold data-[active=true]:ring-1 data-[active=true]:ring-primary/40 data-[active=true]:shadow-[0_0_12px_-2px_var(--primary)] data-[active=true]:border-l-4 data-[active=true]:border-primary"
                     >
                       <Link to={item.to} onClick={closeOnMobile} className="flex items-center gap-2">
                         <span
-                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${item.bg} ring-1 ring-inset ring-white/5 shadow-sm transition-transform group-hover/menu-item:scale-105 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8`}
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${item.bg} ring-1 ring-inset ring-white/5 shadow-sm transition-transform group-hover/menu-item:scale-105 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8`}
                         >
-                          <item.icon className={`h-4 w-4 ${item.color} group-data-[collapsible=icon]:h-[22px] group-data-[collapsible=icon]:w-[22px]`} strokeWidth={2.25} />
+                          <item.icon className={`h-[18px] w-[18px] ${item.color} group-data-[collapsible=icon]:h-[22px] group-data-[collapsible=icon]:w-[22px]`} strokeWidth={2.25} />
                         </span>
                         <span className="truncate">{item.title}</span>
                       </Link>

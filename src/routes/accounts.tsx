@@ -1,4 +1,5 @@
 import { dhakaToday } from "@/lib/today";
+import { MASK, Secret, isSalaryExpense, salaryKey, salaryShown, useSalaryShown } from "@/lib/salary-privacy";
 import { DateInput } from "@/components/ui/date-input";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -337,6 +338,7 @@ function BalancePicker({
 
 
 function AccountsPage() {
+  const shown = useSalaryShown();
   const { user, profile } = useCurrentUser();
   const navigate = useNavigate();
   const { isAdmin, isMd, isStaff, loading: roleLoading } = useRole();
@@ -1186,6 +1188,7 @@ ${partySectionsHtml()}
       return a.split(/\s+/)[0];
     })();
     const baseName = isIn ? r.passenger_name : isHand ? `ক্যাশ হ্যান্ডওভার: ${h.from_name ?? "প্রেরক"} → ${h.to_name}` : (e.purpose || e.category);
+    const hidePay = !isIn && !isHand && isSalaryExpense(e) && !salaryShown(salaryKey(e));
     const name = isIn && agencyFirst ? `${baseName} (${agencyFirst})` : baseName;
     const service = statusEvt ? `📦 ${cleanStatusText(r.remarks)}` : isIn ? `${svc?.service_name || cleanServiceType(r.service_type)}${svc?.extra_names?.length ? ` + ${svc.extra_names.map((name) => `Extra Service — ${name}`).join(" + ")}` : ""}` : isHand ? "ক্যাশ হ্যান্ডওভার" : "খরচ";
     let region = "";
@@ -1244,7 +1247,7 @@ ${partySectionsHtml()}
       { className: `num ${amtCls}`, html: `${incomeText}${!statusEvt && isAdvance ? " (Adv)" : ""}` },
       { className: "num due", html: due !== null && due > 0.005 ? `Due-${due.toLocaleString()}` : "" },
       { className: "prev", html: advLines.map(t => `<div>${t}</div>`).join("") },
-      { className: `num ${cls}`, html: !isIn ? `− ${fmt(rawAmt)}` : "" },
+      { className: `num ${cls}`, html: !isIn ? (hidePay ? MASK : `− ${fmt(rawAmt)}`) : "" },
       { className: "num", html: fmt(running), allowSpan: false },
     ]);
     return `<tr class="row-tint-${i % 4}${blank ? " blank" : ""}">` +
@@ -2134,7 +2137,7 @@ ${partySectionsHtml()}
                       {/* Col 4: Amount + Balance */}
                       <div className="text-right shrink-0">
                         <p className={`font-bold tabular-nums whitespace-nowrap text-sm ${amountTone}`}>
-                          {statusEvt ? cleanStatusText(r.remarks) : <>{isAdvance ? <><AdvanceBadge advance /> </> : null}{isIn ? "+" : "−"} {fmt(amt)}</>}
+                          {statusEvt ? cleanStatusText(r.remarks) : !isIn && !isHand && isSalaryExpense(e) ? <Secret k={salaryKey(e)}>− {fmt(amt)}</Secret> : <>{isAdvance ? <><AdvanceBadge advance /> </> : null}{isIn ? "+" : "−"} {fmt(amt)}</>}
                         </p>
                         {isPendingHand && <p className="text-[10px] text-amber-600 whitespace-nowrap">Balance থেকে বাদ হয়নি</p>}
                         {isMulti ? (
@@ -2221,6 +2224,7 @@ ${partySectionsHtml()}
                   })();
                   const baseName = isIn ? r.passenger_name : isHand ? `ক্যাশ হ্যান্ডওভার: ${h.from_name ?? "প্রেরক"} → ${h.to_name}` : (e.purpose || e.category);
                   const name = isIn && agencyFirst ? `${baseName} (${agencyFirst})` : baseName;
+                  const outText = isIn ? "" : !isHand && isSalaryExpense(e) && !shown(salaryKey(e)) ? MASK : `− ${fmt(rawAmt)}`;
                    const service = statusEvt ? `📦 ${cleanStatusText(r.remarks)}` : isIn ? `${svc?.service_name || cleanServiceType(r.service_type)}${svc?.extra_names?.length ? ` + ${svc.extra_names.map((name) => `Extra Service — ${name}`).join(" + ")}` : ""}` : isHand ? "ক্যাশ হ্যান্ডওভার" : "খরচ";
                   let region = "";
                   if (isIn && svc) {
@@ -2296,7 +2300,7 @@ ${partySectionsHtml()}
                           { className: `num ${amtCls}`, content: <>{amtContent}{!statusEvt && isAdvance ? " (Adv)" : ""}</>, plain: `${amtPlain}${!statusEvt && isAdvance ? " (Adv)" : ""}` },
                           { className: "num due", content: due !== null && due > 0.005 ? `Due-${due.toLocaleString()}` : "", plain: due !== null && due > 0.005 ? `Due-${due.toLocaleString()}` : "" },
                           { className: "prev", content: advLines.map((l, idx) => <div key={idx}>{l.text}</div>), plain: advLines.map((l) => l.text).join(" ") },
-                          { className: `num ${cls}`, content: !isIn ? `− ${fmt(rawAmt)}` : "", plain: !isIn ? `− ${fmt(rawAmt)}` : "" },
+                          { className: `num ${cls}`, content: outText, plain: outText },
                           { className: "num", content: fmt(running), plain: fmt(running), allowSpan: false },
                         ]}
                       />
@@ -2378,7 +2382,7 @@ ${partySectionsHtml()}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline justify-between gap-2">
                         <p className={`font-semibold text-sm ${hrIdOf(e) ? "break-words min-w-0" : "truncate"}`}>{e.purpose || e.category}</p>
-                        <p className="font-bold text-amber-600 tabular-nums text-sm whitespace-nowrap">− {fmt(Number(e.amount))}</p>
+                        <p className="font-bold text-amber-600 tabular-nums text-sm whitespace-nowrap">{isSalaryExpense(e) ? <Secret k={salaryKey(e)}>− {fmt(Number(e.amount))}</Secret> : <>− {fmt(Number(e.amount))}</>}</p>
                       </div>
                       <p className="text-xs text-muted-foreground truncate">
                         {e.category} · {formatDate(e.entry_date)} · <span className="font-mono">{e.expense_id}</span>

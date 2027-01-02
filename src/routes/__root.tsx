@@ -15,6 +15,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -25,6 +26,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { Moon, Sun, Rows3 } from "lucide-react";
 import { AuthGate, LogoutButton } from "@/components/AuthGate";
+import { useAutoHideSalaries } from "@/lib/salary-privacy";
 import { HrReportViewer } from "@/components/hr/HrReportViewer";
 import { OfflineSyncManager } from "@/components/OfflineSyncManager";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
@@ -231,6 +233,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const [dark, setDark] = useState(true);
+  useAutoHideSalaries(useRouterState({ select: (r) => r.location.pathname }));
   useEffect(() => {
     clearStaleAssetRecoveryFlag();
     installToastInterceptor();
