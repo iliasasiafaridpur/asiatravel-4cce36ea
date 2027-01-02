@@ -7,7 +7,9 @@ import { Label } from "@/components/ui/label";
 import { DateInput } from "@/components/ui/date-input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dhakaToday } from "@/lib/today";
-import { SOURCE_LABEL, money, outstandingAdvance, useHrData, type Payment } from "@/lib/hr";
+import { cn } from "@/lib/utils";
+import { HrAvatar } from "@/components/hr/HrAvatar";
+import { SOURCE_LABEL, advanceSchedule, money, outstandingAdvance, useHrData, type Payment } from "@/lib/hr";
 
 interface Props {
   kind: "advance" | "salary";
@@ -27,6 +29,7 @@ export function HrPayForm(props: Props) {
   const [source, setSource] = useState<"md" | "user" | "">(editing?.source ?? "");
   const [amount, setAmount] = useState(editing && kind === "advance" ? String(editing.amount) : "");
   const [note, setNote] = useState(editing?.note ?? "");
+  const [installment, setInstallment] = useState(editing?.installment ? String(editing.installment) : "");
   // null = follow the automatic figure; a string = typed by hand.
   const [absentDed, setAbsentDed] = useState<string | null>(editing ? String(editing.absent_deduction) : null);
   const [advanceDed, setAdvanceDed] = useState<string | null>(editing ? String(editing.advance_deduction) : null);
@@ -43,7 +46,9 @@ export function HrPayForm(props: Props) {
   const autoAbsent = Math.min(Math.round((base / 30) * absentDays), base);
   const outstanding = employeeId ? outstandingAdvance(payments, employeeId, editing?.id) : 0;
   const absentValue = absentDed ?? String(autoAbsent);
-  const advanceValue = advanceDed ?? String(Math.max(0, Math.min(outstanding, base - Number(absentValue || 0))));
+  const advanceValue = advanceDed ?? String(Math.max(0, Math.min(advanceSchedule(payments, employeeId, editing?.id).due, base - Number(absentValue || 0))));
+  const newDue = outstanding + Number(amount || 0);
+  const inst = Number(installment || 0);
   const net = base - Number(absentValue || 0) - Number(advanceValue || 0) - Number(otherDed || 0) + Number(bonus || 0);
   const alreadyPaid = kind === "salary" && payments.some(
     (p) => p.kind === "salary" && p.employee_id === employeeId && p.salary_month?.startsWith(month) && p.id !== editing?.id,
@@ -51,13 +56,18 @@ export function HrPayForm(props: Props) {
 
   const save = async () => {
     if (saving) return;
-    if (!emp) return toast.error("Employee বাছুন");
+    if (!emp) return toast.error("স্টাফ বাছুন");
     if (!source) return toast.error("টাকা কোথা থেকে যাচ্ছে বাছুন");
     if (!date) return toast.error("তারিখ দিন");
     if (kind === "advance" && !(Number(amount) > 0)) return toast.error("সঠিক টাকার পরিমাণ দিন");
     if (kind === "salary" && net < 0) return toast.error("কাটার পরিমাণ বেতনের চেয়ে বেশি");
     setSaving(true);
-    const { error } = await supabase.rpc("hr_pay" as never, {
+    const { error } = kind === "advance" && inst > 0
+      ? await supabase.rpc("hr_pay_advance" as never, {
+          _employee_id: emp.id, _pay_date: date, _source: source, _amount: Number(amount),
+          _installment: inst, _note: note || null, _replace_id: editing?.id ?? null,
+        } as never)
+      : await supabase.rpc("hr_pay" as never, {
       _employee_id: emp.id, _kind: kind, _pay_date: date, _source: source,
       _amount: Number(amount || 0),
       _salary_month: kind === "salary" ? `${month}-01` : null,
@@ -71,7 +81,7 @@ export function HrPayForm(props: Props) {
     } as never);
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success("✓ Saved");
+    toast.success("✓ সেভ হয়েছে");
     await reload();
     props.onDone();
   };
@@ -86,73 +96,88 @@ export function HrPayForm(props: Props) {
   return (
     <div className="space-y-3">
       <div>
-        <Label className="text-xs">Employee</Label>
+        <Label className="text-xs">স্টাফ</Label>
         <Select value={employeeId} disabled={!!editing} onValueChange={(v) => { setEmployeeId(v); setAbsentDed(null); setAdvanceDed(null); }}>
-          <SelectTrigger><SelectValue placeholder="Select employee" /></SelectTrigger>
+          <SelectTrigger><SelectValue placeholder="স্টাফ বাছুন" /></SelectTrigger>
           <SelectContent>
             {employees.filter((e) => e.is_active || e.id === employeeId).map((e) => (
               <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>
-        {employees.length === 0 && <p className="text-xs text-amber-500 mt-1">আগে HR & Payroll → Employees থেকে কর্মী যোগ করুন।</p>}
+        {employees.length === 0 && <p className="text-xs text-amber-500 mt-1">আগে HR & Payroll → Employees থেকে স্টাফ যোগ করুন।</p>}
       </div>
+
+      {emp && (
+        <div className="flex items-center gap-3 rounded-md border p-2">
+          <HrAvatar emp={emp} />
+          <div className="min-w-0 text-sm"><div className="font-semibold break-words">{emp.name}</div><div className="text-xs text-muted-foreground">{emp.designation || "—"} · বেতন {money(emp.monthly_salary)}</div></div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
         <div className="min-w-0">
-          <Label className="text-xs">Pay date</Label>
+          <Label className="text-xs">দেওয়ার তারিখ</Label>
           <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         {kind === "salary" && (
           <div className="min-w-0">
-            <Label className="text-xs">Salary month</Label>
+            <Label className="text-xs">কোন মাসের বেতন</Label>
             <Input type="month" value={month} disabled={!!editing} onChange={(e) => { setMonth(e.target.value); setAbsentDed(null); setAdvanceDed(null); }} />
           </div>
         )}
       </div>
 
       <div>
-        <Label className="text-xs">Paid from</Label>
+        <Label className="text-xs">টাকা কোথা থেকে যাবে</Label>
         <div className="grid grid-cols-2 gap-2">
-          {(["md", "user"] as const).map((s) => (
-            <Button key={s} type="button" variant={source === s ? "default" : "outline"} onClick={() => setSource(s)}>
-              {SOURCE_LABEL[s]}
+          {(["md", "user"] as const).map((k) => (
+            <Button key={k} type="button" variant="outline" aria-pressed={source === k} onClick={() => setSource(k)}
+              className={cn("h-auto flex-col gap-0.5 whitespace-normal py-2.5", source === k && "border-primary bg-primary/15 ring-2 ring-primary hover:bg-primary/20")}>
+              <span className="font-bold">{source === k ? "✓ " : ""}{SOURCE_LABEL[k]}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">{k === "md" ? "হাতের ক্যাশ কমবে না" : "হাতের ক্যাশ কমবে"}</span>
             </Button>
           ))}
         </div>
-        {source === "md" && <p className="text-[11px] text-sky-500 mt-1">আপনার হাতের ক্যাশ কমবে না। (ক্যাশ, ব্যাংক, বিকাশ — সব MD Account)</p>}
-        {source === "user" && <p className="text-[11px] text-amber-500 mt-1">ইউজারের হাতের ক্যাশ কমবে এবং Cash Handover-এ উঠবে।</p>}
       </div>
 
       {kind === "advance" ? (
         <>
-          {num("Amount (৳)", amount, setAmount)}
-          {emp && <p className="text-xs text-muted-foreground">আগের বাকি অগ্রিম: {money(outstanding)}</p>}
+          {num("অ্যাডভান্সের পরিমাণ (৳)", amount, setAmount)}
+          {num("মাসিক কিস্তি (৳) — খালি রাখলে পরের বেতনে একবারে", installment, setInstallment)}
+          {emp && (
+            <div className="rounded-md border p-2 text-sm space-y-1">
+              <div className="flex justify-between"><span>আগের বাকি</span><b>{money(outstanding)}</b></div>
+              <div className="flex justify-between"><span>দেওয়ার পর মোট বাকি</span><b>{money(newDue)}</b></div>
+              {inst > 0 && Number(amount) > 0 && <div className="flex justify-between text-muted-foreground"><span>কিস্তি শেষ হতে</span><span>{Math.ceil(Number(amount) / inst)} মাস</span></div>}
+              {newDue > base && <p className="text-xs text-amber-500">⚠ মোট বাকি এক মাসের বেতনের ({money(base)}) চেয়ে বেশি হবে।</p>}
+            </div>
+          )}
         </>
       ) : (
         emp && (
           <>
-            <div className="rounded-md border p-2 text-sm flex justify-between"><span>Monthly salary</span><b>{money(base)}</b></div>
+            <div className="rounded-md border p-2 text-sm flex justify-between"><span>মাসিক বেতন</span><b>{money(base)}</b></div>
             <div className="grid grid-cols-2 gap-2">
-              {num(`Absent cut (${absentDays} day)`, absentValue, setAbsentDed)}
-              {num(`Advance cut (বাকি ${money(outstanding)})`, advanceValue, setAdvanceDed)}
-              {num("Other cut", otherDed, setOtherDed)}
-              {num("Bonus", bonus, setBonus)}
+              {num(`অনুপস্থিতি কাটা (${absentDays} দিন)`, absentValue, setAbsentDed)}
+              {num(`অ্যাডভান্স কাটা (বাকি ${money(outstanding)})`, advanceValue, setAdvanceDed)}
+              {num("অন্য কাটা", otherDed, setOtherDed)}
+              {num("বোনাস", bonus, setBonus)}
             </div>
             <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2 flex justify-between">
-              <span>Net pay</span><b className={net < 0 ? "text-rose-500" : ""}>{money(net)}</b>
+              <span>হাতে পাবে</span><b className={net < 0 ? "text-rose-500" : ""}>{money(net)}</b>
             </div>
           </>
         )
       )}
 
       <div>
-        <Label className="text-xs">Note</Label>
+        <Label className="text-xs">মন্তব্য</Label>
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ঐচ্ছিক" />
       </div>
       {alreadyPaid && <p className="text-xs text-rose-500">এই মাসের বেতন আগেই দেওয়া হয়েছে।</p>}
       <Button className="w-full" onClick={save} disabled={saving || alreadyPaid}>
-        {saving ? "Saving…" : kind === "salary" ? "Pay Salary" : "Give Advance"}
+        {saving ? "সেভ হচ্ছে…" : kind === "salary" ? "বেতন দিন" : "অ্যাডভান্স দিন"}
       </Button>
     </div>
   );

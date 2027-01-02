@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HrAvatar } from "@/components/hr/HrAvatar";
 import { dhakaToday } from "@/lib/today";
+import { showReport } from "@/lib/hr-report";
 import { cn } from "@/lib/utils";
 import {
-  STATUS_LABEL, dayStatus, downloadCsv, monthEnd, monthLabel, printHtml, weekdayOf, worksOn,
+  STATUS_LABEL, dayStatus, downloadCsv, monthEnd, monthLabel, weekdayOf, worksOn,
   type AttStatus, type Attendance, type Employee, type useHrData,
 } from "@/lib/hr";
 
@@ -78,13 +79,13 @@ export function DailyAttendance({ data, openProfile }: { data: Data; openProfile
   const count = (id: string, s: AttStatus) => data.attendance.filter((a) => a.employee_id === id && a.status === s && a.att_date.startsWith(month)).length;
 
   const allPresent = async () => {
-    if (date > today) return toast.error("ভবিষ্যতের তারিখে Present দেওয়া যাবে না");
+    if (date > today) return toast.error("ভবিষ্যতের তারিখে উপস্থিত দেওয়া যাবে না");
     if (!unmarked.length) return toast.info("সবার হাজিরা আগেই দেওয়া আছে");
-    if (await mark(date, unmarked.map((e) => ({ id: e.id, status: "present" })))) toast.success(`✓ ${unmarked.length} জন Present`);
+    if (await mark(date, unmarked.map((e) => ({ id: e.id, status: "present" })))) toast.success(`✓ ${unmarked.length} জন উপস্থিত`);
   };
   const holiday = async () => {
-    if (!window.confirm(`${date} তারিখে সবার Holiday (ঈদ/সরকারি ছুটি) দেবেন?`)) return;
-    if (await mark(date, list.map((e) => ({ id: e.id, status: "holiday" })))) toast.success("✓ Holiday দেওয়া হয়েছে");
+    if (!window.confirm(`${date} তারিখে সবার সরকারি/ঈদের ছুটি দেবেন?`)) return;
+    if (await mark(date, list.map((e) => ({ id: e.id, status: "holiday" })))) toast.success("✓ ছুটি দেওয়া হয়েছে");
   };
 
   return (
@@ -99,13 +100,13 @@ export function DailyAttendance({ data, openProfile }: { data: Data; openProfile
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className="gap-1.5" onClick={holiday} disabled={busy || !list.length}><PartyPopper className="h-4 w-4" />Holiday</Button>
+          <Button variant="outline" className="gap-1.5" onClick={holiday} disabled={busy || !list.length}><PartyPopper className="h-4 w-4" />সরকারি ছুটি</Button>
           <Button className="gap-1.5 bg-emerald-500 text-slate-900 hover:bg-emerald-400" onClick={allPresent} disabled={busy || !list.length}>
-            <CheckCheck className="h-4 w-4" />সবাই Present
+            <CheckCheck className="h-4 w-4" />সবাই উপস্থিত
           </Button>
         </div>
       </div>
-      {date > today && <p className="px-3 pt-2 text-xs text-amber-500">ভবিষ্যতের তারিখ (আগাম Leave বা Holiday দেওয়ার জন্য)।</p>}
+      {date > today && <p className="px-3 pt-2 text-xs text-amber-500">ভবিষ্যতের তারিখ (আগাম ছুটি দেওয়ার জন্য)।</p>}
       <div className="divide-y">
         {list.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Employees ট্যাব থেকে আগে স্টাফ যোগ করুন।</p>}
         {list.map((e) => {
@@ -118,7 +119,7 @@ export function DailyAttendance({ data, openProfile }: { data: Data; openProfile
                 <div className="min-w-0">
                   <div className="font-semibold break-words">{e.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {e.designation || "—"} · এ মাসে P {count(e.id, "present")} · A {count(e.id, "absent")} · L {count(e.id, "leave")}
+                    {e.designation || "—"} · এ মাসে উপস্থিত {count(e.id, "present")} · অনুপস্থিত {count(e.id, "absent")} · ছুটি {count(e.id, "leave")}
                   </div>
                   {special && <div className={cn("mt-0.5 inline-block rounded px-1.5 text-[11px] font-semibold", LOOK[s!].cell)}>{STATUS_LABEL[s!]}</div>}
                   {!s && <div className="text-[11px] text-amber-500">হাজিরা দেওয়া হয়নি</div>}
@@ -160,6 +161,10 @@ const DAY = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃ�
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 export function printMonthSheet(data: Data, month: string) {
+  showReport({ period: { type: "month", value: month }, make: (m) => monthSheetDoc(data, m) });
+}
+
+function monthSheetDoc(data: Data, month: string) {
   const { days, rows } = monthSheet(data, month);
   const bg: Partial<Record<AttStatus, string>> = { absent: "#fecdd3", leave: "#fde68a", weekly_off: "#eceff3", holiday: "#bfdbfe" };
   const body = `<table class="grid"><tr><th>নাম</th>${days.map((d) => `<th>${Number(d.slice(8))}</th>`).join("")}<th>P</th><th>A</th><th>L</th></tr>${rows
@@ -167,7 +172,7 @@ export function printMonthSheet(data: Data, month: string) {
       .map((c) => `<td style="background:${(c.status && bg[c.status]) || "#fff"}">${c.status ? LOOK[c.status].code : ""}</td>`)
       .join("")}<td><b>${r.p}</b></td><td><b>${r.a}</b></td><td><b>${r.l}</b></td></tr>`)
     .join("")}</table><p style="font-size:11px">P উপস্থিত · A অনুপস্থিত · L ছুটি · O সাপ্তাহিক ছুটি · H সরকারি/ঈদের ছুটি</p>`;
-  if (!printHtml(`হাজিরা শিট — ${monthLabel(month)}`, body, true)) toast.error("Popup block হয়েছে — অনুমতি দিন");
+  return { title: `হাজিরা শিট — ${monthLabel(month)}`, body, landscape: true };
 }
 
 export function MonthSheet({ data, openProfile }: { data: Data; openProfile: (id: string) => void }) {
@@ -190,7 +195,7 @@ export function MonthSheet({ data, openProfile }: { data: Data; openProfile: (id
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-44"><Input type="month" aria-label="মাস" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
         <Button variant="outline" className="gap-1.5" onClick={excel} disabled={!rows.length}><Download className="h-4 w-4" />Excel</Button>
-        <Button className="gap-1.5" onClick={() => printMonthSheet(data, month)} disabled={!rows.length}><Printer className="h-4 w-4" />প্রিন্ট</Button>
+        <Button className="gap-1.5" onClick={() => printMonthSheet(data, month)} disabled={!rows.length}><Printer className="h-4 w-4" />রিপোর্ট দেখুন</Button>
       </div>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full border-collapse text-[11px] text-center">

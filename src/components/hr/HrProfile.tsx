@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +18,8 @@ const CELL: Record<AttStatus, string> = {
   present: "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300", absent: "bg-rose-400 text-slate-900",
   leave: "bg-amber-400 text-slate-900", weekly_off: "bg-muted text-muted-foreground", holiday: "bg-sky-500/30 text-sky-600 dark:text-sky-300",
 };
+
+const LETTER: Record<AttStatus, string> = { present: "P", absent: "A", leave: "L", weekly_off: "O", holiday: "H" };
 
 /** Advance given and recovered, oldest first, with the running balance. */
 export function advanceLedger(data: Data, id: string) {
@@ -49,7 +50,7 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
   const info = [emp.designation, emp.mobile, emp.address, emp.nid && `NID ${emp.nid}`].filter(Boolean).join(" · ");
 
   const print = () => {
-    const ok = printHtml(
+    printHtml(
       `স্টাফ রিপোর্ট — ${monthLabel(month)}`,
       `<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px">${emp.photo?.startsWith("data:image/") ? `<img src="${emp.photo.replace(/"/g, "")}" style="width:84px;height:84px;border-radius:8px">` : ""}${tableHtml(["নাম", "পদবি", "মোবাইল"], [[emp.name, emp.designation ?? "—", emp.mobile ?? "—"]])}</div>` +
         summaryHtml([["মাসিক বেতন", money(emp.monthly_salary)], ["উপস্থিত / অনুপস্থিত / ছুটি", `${n("present")} / ${n("absent")} / ${n("leave")}`], ["বাকি অ্যাডভান্স", money(due)]]) +
@@ -59,7 +60,6 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
         tableHtml(["মাস", "দেওয়ার তারিখ", "বেতন", "নিট"], salaries.map((p) => [monthLabel(p.salary_month ?? p.pay_date), p.pay_date, money(p.base_salary), money(p.amount)])) +
         signHtml(["স্টাফ", "ম্যানেজার", "এমডি"]),
     );
-    if (!ok) toast.error("Popup block হয়েছে — অনুমতি দিন");
   };
 
   return (
@@ -78,18 +78,18 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
           <div><div className="text-xs text-muted-foreground">বাকি অ্যাডভান্স</div><b className="text-lg">{money(due)}</b></div>
         </div>
       </div>
-      <Button size="sm" className="gap-1.5" onClick={print}><Printer className="h-4 w-4" />রিপোর্ট প্রিন্ট</Button>
+      <Button size="sm" className="gap-1.5" onClick={print}><Printer className="h-4 w-4" />রিপোর্ট দেখুন</Button>
       <Tabs defaultValue="att">
         <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="att">হাজিরা</TabsTrigger>
-          <TabsTrigger value="adv">অ্যাডভান্স</TabsTrigger>
-          <TabsTrigger value="sal">বেতন</TabsTrigger>
+          <TabsTrigger value="att">Attendance</TabsTrigger>
+          <TabsTrigger value="adv">Advance</TabsTrigger>
+          <TabsTrigger value="sal">Salary</TabsTrigger>
           <TabsTrigger value="his">History</TabsTrigger>
         </TabsList>
         <TabsContent value="att" className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="w-44"><Input type="month" aria-label="মাস" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
-            <div className="text-sm">P {n("present")} · A {n("absent")} · L {n("leave")} · H {n("holiday")}</div>
+            <div className="text-sm">উপস্থিত {n("present")} · অনুপস্থিত {n("absent")} · ছুটি {n("leave")}</div>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-sm">
             {["শনি", "রবি", "সোম", "মঙ্গল", "বুধ", "বৃহ", "শুক্র"].map((d) => <div key={d} className="text-xs text-muted-foreground">{d}</div>)}
@@ -97,7 +97,7 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
             {cells.map((c) => (
               <div key={c.d} title={c.s ? STATUS_LABEL[c.s] : ""} className={cn("h-10 rounded-md flex flex-col items-center justify-center font-semibold leading-none", c.s ? CELL[c.s] : "border border-dashed")}>
                 {Number(c.d.slice(8))}
-                {c.s && c.s !== "present" && <span className="text-[9px]">{c.s === "weekly_off" ? "Off" : STATUS_LABEL[c.s]}</span>}
+                {c.s && c.s !== "present" && <span className="text-[9px]">{LETTER[c.s]}</span>}
               </div>
             ))}
           </div>
@@ -123,7 +123,7 @@ export function HrProfile({ data, emp }: { data: Data; emp: Employee }) {
               <div key={p.id} className="flex items-center justify-between gap-2 p-2 text-sm">
                 <div><div>{monthLabel(p.salary_month ?? p.pay_date)}</div><div className="text-xs text-muted-foreground">{p.pay_date} · {SOURCE_LABEL[p.source]}</div></div>
                 <div className="flex items-center gap-2"><b>{money(p.amount)}</b>
-                  <Button size="sm" variant="outline" className="gap-1" onClick={() => payslip(emp, p)}><Printer className="h-3.5 w-3.5" />Payslip</Button>
+                  <Button size="sm" variant="outline" className="gap-1" onClick={() => payslip(emp, p)}><Printer className="h-3.5 w-3.5" />স্লিপ</Button>
                 </div>
               </div>
             ))}

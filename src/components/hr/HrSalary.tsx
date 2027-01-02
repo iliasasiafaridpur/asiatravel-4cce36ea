@@ -7,9 +7,10 @@ import { Input } from "@/components/ui/input";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { HrAvatar } from "@/components/hr/HrAvatar";
 import { dhakaToday } from "@/lib/today";
+import { showReport } from "@/lib/hr-report";
 import { cn } from "@/lib/utils";
 import {
-  downloadCsv, money, monthEnd, monthLabel, printHtml, printPayslip, salaryRow, signHtml, summaryHtml, tableHtml, worksOn,
+  downloadCsv, money, monthEnd, monthLabel, printPayslip, salaryRow, signHtml, summaryHtml, tableHtml, worksOn,
   type Employee, type Payment, type useHrData,
 } from "@/lib/hr";
 
@@ -20,12 +21,12 @@ export function PaymentActions({ data, p, setPay }: { data: Data; p: Payment; se
   const remove = async () => {
     const { error } = await supabase.rpc("hr_delete_payment" as never, { _id: p.id } as never);
     if (error) { toast.error(error.message); return; }
-    toast.success("Deleted");
+    toast.success("মুছে ফেলা হয়েছে");
     await data.reload();
   };
   return (
     <div className="flex items-center gap-1">
-      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Edit"
+      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="বদলান"
         onClick={() => setPay({ kind: p.kind, employeeId: p.employee_id, editing: p })}><Pencil className="h-3.5 w-3.5" /></Button>
       <ConfirmDeleteButton allowOwner onConfirm={remove} />
     </div>
@@ -33,7 +34,7 @@ export function PaymentActions({ data, p, setPay }: { data: Data; p: Payment; se
 }
 
 export const payslip = (e: Employee, p: Payment) => {
-  if (!printPayslip(e, p)) toast.error("Popup block হয়েছে — অনুমতি দিন");
+  printPayslip(e, p);
 };
 
 export function monthSalary(data: Data, month: string) {
@@ -46,42 +47,52 @@ export function monthSalary(data: Data, month: string) {
   return { rows, sum, paidCount: paid.length, paidTotal, dueTotal: sum("net") - paidTotal };
 }
 
-const HEAD = ["নাম", "বেতন", "Absent কাটা", "অ্যাডভান্স কাটা", "অন্য কাটা", "বোনাস", "নিট"];
+const HEAD = ["নাম", "বেতন", "অনুপস্থিতি কাটা", "অ্যাডভান্স কাটা", "অন্য কাটা", "বোনাস", "নিট"];
+const dash = (v: number) => (v ? money(v) : "—");
+const SHORT = ["জানু", "ফেব্রু", "মার্চ", "এপ্রি", "মে", "জুন", "জুলা", "আগ", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
 
-export function printSalaryReport(data: Data, month: string) {
+function salaryDoc(data: Data, month: string) {
   const s = monthSalary(data, month);
+  const cuts = s.sum("absent") + s.sum("advance") + s.sum("other");
   const body =
-    summaryHtml([["মোট বেতন", money(s.sum("net"))], ["পরিশোধিত", money(s.paidTotal)], ["বাকি", money(s.dueTotal)]]) +
-    tableHtml([...HEAD, "অবস্থা", "স্বাক্ষর"], [
-      ...s.rows.map((r) => [r.emp.name, money(r.base), money(r.absent), money(r.advance), money(r.other), money(r.bonus), money(r.net), r.paid ? "Paid" : "বাকি", ""]),
-      ["মোট", money(s.sum("base")), money(s.sum("absent")), money(s.sum("advance")), money(s.sum("other")), money(s.sum("bonus")), money(s.sum("net")), "", ""],
-    ]).replace(/<tr><td>মোট<\/td>/, '<tr class="total"><td>মোট</td>') +
+    summaryHtml([["মোট দিতে হবে", money(s.sum("net"))], ["পরিশোধিত", money(s.paidTotal)], ["বাকি", money(s.dueTotal)]]) +
+    tableHtml(["ক্রমিক", "নাম", "বেতন", "মোট কাটা", "বোনাস", "হাতে পাবে", "অবস্থা", "স্বাক্ষর        "], [
+      ...s.rows.map((r, i) => [i + 1, r.emp.name, money(r.base), dash(r.absent + r.advance + r.other), dash(r.bonus), money(r.net), r.paid ? "পরিশোধিত" : "বাকি", ""]),
+      ["", "মোট", money(s.sum("base")), dash(cuts), dash(s.sum("bonus")), money(s.sum("net")), "", ""],
+    ], [2, 3, 4, 5], true) +
     signHtml(["প্রস্তুতকারী", "ম্যানেজার", "এমডি"]);
-  if (!printHtml(`বেতনের রিপোর্ট — ${monthLabel(month)}`, body, true)) toast.error("Popup block হয়েছে — অনুমতি দিন");
+  return { title: `বেতনের রিপোর্ট — ${monthLabel(month)}`, body };
 }
+export const printSalaryReport = (data: Data, month: string) =>
+  showReport({ period: { type: "month", value: month }, make: (m) => salaryDoc(data, m) });
 
 export function yearSalary(data: Data, year: string) {
-  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+  const now = dhakaToday();
+  const count = year === now.slice(0, 4) ? Number(now.slice(5, 7)) : 12; // no empty future months
+  const months = Array.from({ length: count }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
   const rows = data.employees.map((emp) => {
     const mine = data.payments.filter((p) => p.employee_id === emp.id);
     const cells = months.map((m) => mine.filter((p) => p.kind === "salary" && p.salary_month?.startsWith(m)).reduce((s, p) => s + Number(p.amount), 0));
+    const total = mine.filter((p) => p.kind === "salary" && p.salary_month?.startsWith(year)).reduce((s, p) => s + Number(p.amount), 0);
     const advance = mine.filter((p) => p.kind === "advance" && p.pay_date.startsWith(year)).reduce((s, p) => s + Number(p.amount), 0);
-    return { emp, cells, total: cells.reduce((a, b) => a + b, 0), advance };
+    return { emp, cells, total, advance };
   }).filter((r) => r.emp.is_active || r.total || r.advance);
   return { months, rows };
 }
-const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function printYearReport(data: Data, year: string) {
+function yearDoc(data: Data, year: string) {
   const y = yearSalary(data, year);
   const total = (i: number) => y.rows.reduce((s, r) => s + r.cells[i], 0);
   const n = (v: number) => (v ? v.toLocaleString("en-IN") : "—");
-  const body = tableHtml(["নাম", ...SHORT, "মোট বেতন", "অ্যাডভান্স"], [
+  const head = ["নাম", ...y.months.map((_, i) => SHORT[i]), "মোট বেতন", "অ্যাডভান্স"];
+  const body = tableHtml(head, [
     ...y.rows.map((r) => [r.emp.name, ...r.cells.map(n), n(r.total), n(r.advance)]),
-    ["মোট", ...SHORT.map((_, i) => n(total(i))), n(y.rows.reduce((s, r) => s + r.total, 0)), n(y.rows.reduce((s, r) => s + r.advance, 0))],
-  ]) + signHtml(["প্রস্তুতকারী", "ম্যানেজার", "এমডি"]);
-  if (!printHtml(`বার্ষিক বেতন রিপোর্ট — ${year}`, body, true)) toast.error("Popup block হয়েছে — অনুমতি দিন");
+    ["মোট", ...y.months.map((_, i) => n(total(i))), n(y.rows.reduce((s, r) => s + r.total, 0)), n(y.rows.reduce((s, r) => s + r.advance, 0))],
+  ], head.map((_, i) => i).slice(1), true) + signHtml(["প্রস্তুতকারী", "ম্যানেজার", "এমডি"]);
+  return { title: `বার্ষিক বেতন রিপোর্ট — ${year}`, body, landscape: true };
 }
+export const printYearReport = (data: Data, year: string) =>
+  showReport({ period: { type: "year", value: year }, make: (y) => yearDoc(data, y) });
 
 export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay: (s: PayState) => void; openProfile: (id: string) => void }) {
   const [view, setView] = useState<"month" | "year">("month");
@@ -96,18 +107,18 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
           [...HEAD, "Status"],
           ...s.rows.map((r) => [r.emp.name, r.base, r.absent, r.advance, r.other, r.bonus, r.net, r.paid ? "Paid" : "Due"]),
         ])
-      : downloadCsv(`salary-${year}`, [["Name", ...SHORT, "Total", "Advance"], ...y.rows.map((r) => [r.emp.name, ...r.cells, r.total, r.advance])]);
+      : downloadCsv(`salary-${year}`, [["Name", ...y.months.map((_, i) => SHORT[i]), "Total", "Advance"], ...y.rows.map((r) => [r.emp.name, ...r.cells, r.total, r.advance])]);
 
   const action = (r: (typeof s.rows)[number]) =>
     r.paid ? (
       <div className="flex items-center justify-end gap-1">
         <Button size="sm" variant="outline" className="gap-1 border-emerald-500/50 text-emerald-500" onClick={() => payslip(r.emp, r.paid!)}>
-          <Printer className="h-3.5 w-3.5" />Paid
+          <Printer className="h-3.5 w-3.5" />স্লিপ
         </Button>
         <PaymentActions data={data} p={r.paid} setPay={setPay} />
       </div>
     ) : (
-      <Button size="sm" className="min-w-24" onClick={() => setPay({ kind: "salary", employeeId: r.emp.id, month })}>Pay</Button>
+      <Button size="sm" className="min-w-24" onClick={() => setPay({ kind: "salary", employeeId: r.emp.id, month })}>বেতন দিন</Button>
     );
   const cut = (v: number) => (v ? money(v) : "—");
 
@@ -124,7 +135,7 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
           : <div className="w-28"><Input type="number" aria-label="বছর" value={year} onChange={(e) => setYear(e.target.value)} /></div>}
         <Button variant="outline" className="gap-1.5" onClick={excel}><Download className="h-4 w-4" />Excel</Button>
         <Button variant="outline" className="gap-1.5" onClick={() => (view === "month" ? printSalaryReport(data, month) : printYearReport(data, year))}>
-          <Printer className="h-4 w-4" />প্রিন্ট
+          <Printer className="h-4 w-4" />রিপোর্ট দেখুন
         </Button>
       </div>
 
@@ -135,7 +146,7 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
               <div key={k} className="rounded-xl border bg-card p-3"><div className="text-xs text-muted-foreground">{k}</div><div className={cn("text-2xl font-bold", c)}>{money(v)}</div></div>
             ))}
           </div>
-          {s.rows.length === 0 && <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">No employees</p>}
+          {s.rows.length === 0 && <p className="rounded-xl border p-6 text-center text-sm text-muted-foreground">কোনো স্টাফ নেই</p>}
           {/* phones: cards */}
           <div className="space-y-2 lg:hidden">
             {s.rows.map((r) => (
@@ -185,7 +196,7 @@ export function SalarySheet({ data, setPay, openProfile }: { data: Data; setPay:
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-xs text-right">
-            <thead><tr className="border-b text-muted-foreground"><th className="sticky left-0 bg-card p-2 text-left">নাম</th>{SHORT.map((m) => <th key={m} className="p-2">{m}</th>)}<th className="p-2">মোট বেতন</th><th className="p-2">অ্যাডভান্স</th></tr></thead>
+            <thead><tr className="border-b text-muted-foreground"><th className="sticky left-0 bg-card p-2 text-left">নাম</th>{y.months.map((m, i) => <th key={m} className="p-2">{SHORT[i]}</th>)}<th className="p-2">মোট বেতন</th><th className="p-2">অ্যাডভান্স</th></tr></thead>
             <tbody>
               {y.rows.map((r) => (
                 <tr key={r.emp.id} className="border-b">

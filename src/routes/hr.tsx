@@ -18,7 +18,7 @@ import { PaymentActions, SalarySheet, monthSalary, printSalaryReport, printYearR
 import { HrProfile } from "@/components/hr/HrProfile";
 import { dhakaToday } from "@/lib/today";
 import { cn } from "@/lib/utils";
-import { SOURCE_LABEL, WEEKDAYS, money, monthLabel, outstandingAdvance, useHrAccess, useHrData, type Employee } from "@/lib/hr";
+import { SOURCE_LABEL, WEEKDAYS, advanceSchedule, money, monthLabel, outstandingAdvance, printAdvanceReceipt, printHtml, signHtml, tableHtml, useHrAccess, useHrData, type Employee } from "@/lib/hr";
 
 export const Route = createFileRoute("/hr")({
   head: () => ({ meta: [{ title: "HR & Payroll — Travel Manager" }] }),
@@ -101,7 +101,7 @@ function HrContent() {
       <Dialog open={!!pay} onOpenChange={(o) => !o && setPay(null)}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{pay?.editing ? "Edit " : ""}{pay?.kind === "salary" ? "Salary" : "Advance"}</DialogTitle>
+            <DialogTitle>{pay?.kind === "salary" ? "বেতন" : "অ্যাডভান্স"}{pay?.editing ? " বদলান" : ""}</DialogTitle>
             <DialogDescription>তথ্য দিয়ে সেভ করুন।</DialogDescription>
           </DialogHeader>
           {pay && <HrPayForm {...pay} onDone={() => setPay(null)} />}
@@ -189,7 +189,7 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
     const { error } = editing === "new" ? await q.insert(row as never) : await q.update(row as never).eq("id", editing.id);
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success("✓ Saved");
+    toast.success("✓ সেভ হয়েছে");
     setEditing(null);
     await data.reload();
   };
@@ -204,10 +204,10 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button className="gap-1.5" onClick={() => open("new")}><Plus className="h-4 w-4" />Add Employee</Button>
+        <Button className="gap-1.5" onClick={() => open("new")}><Plus className="h-4 w-4" />স্টাফ যোগ করুন</Button>
         <Input className="w-full sm:w-64" placeholder="নাম বা মোবাইল খুঁজুন" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      {!data.loading && data.employees.length === 0 && <p className="text-sm text-muted-foreground">এখনো কোনো কর্মী যোগ করা হয়নি।</p>}
+      {!data.loading && data.employees.length === 0 && <p className="text-sm text-muted-foreground">এখনো কোনো স্টাফ যোগ করা হয়নি।</p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {data.employees.filter((e) => `${e.name} ${e.mobile ?? ""}`.toLowerCase().includes(search.trim().toLowerCase())).map((e) => (
           <Card key={e.id} className={e.is_active ? "" : "opacity-60"}>
@@ -216,10 +216,10 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
                 <HrAvatar emp={e} className="h-16 w-16 text-xl" />
                 <div className="min-w-0 flex-1">
                   <div className="font-bold break-words">{e.name}</div>
-                  <div className="text-xs text-muted-foreground">{e.designation || "—"}{!e.is_active && " · Inactive"}</div>
+                  <div className="text-xs text-muted-foreground">{e.designation || "—"}{!e.is_active && " · নিষ্ক্রিয়"}</div>
                   <div className="text-xs text-muted-foreground">{e.mobile || "—"}</div>
                 </div>
-                <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => open(e)}><Pencil className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" aria-label="বদলান" onClick={() => open(e)}><Pencil className="h-4 w-4" /></Button>
               </div>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div className="rounded-md bg-muted/50 p-2"><div className="text-[11px] text-muted-foreground">বেতন</div><b>{money(e.monthly_salary)}</b></div>
@@ -235,8 +235,8 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing === "new" ? "Add Employee" : "Edit Employee"}</DialogTitle>
-            <DialogDescription>কর্মীর তথ্য দিন।</DialogDescription>
+            <DialogTitle>{editing === "new" ? "স্টাফ যোগ" : "স্টাফের তথ্য বদলান"}</DialogTitle>
+            <DialogDescription>স্টাফের তথ্য দিন।</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="flex items-center gap-3">
@@ -254,15 +254,15 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
                 <Button type="button" size="sm" variant="ghost" className="text-rose-500" onClick={() => setPhoto(null)}>ছবি সরান</Button>
               </div>
             </div>
-            {field("Name *", "name")}
-            {field("Monthly salary (৳) *", "monthly_salary", "number")}
-            {field("Mobile", "mobile", "tel")}
-            {field("Designation", "designation")}
-            <div><Label className="text-xs">Joining date</Label><DateInput value={form.join_date} onChange={(e) => setForm({ ...form, join_date: e.target.value })} /></div>
-            {field("Address", "address")}
+            {field("নাম *", "name")}
+            {field("মাসিক বেতন (৳) *", "monthly_salary", "number")}
+            {field("মোবাইল", "mobile", "tel")}
+            {field("পদবি", "designation")}
+            <div><Label className="text-xs">যোগদানের তারিখ</Label><DateInput value={form.join_date} onChange={(e) => setForm({ ...form, join_date: e.target.value })} /></div>
+            {field("ঠিকানা", "address")}
             {field("NID", "nid")}
             <div>
-              <Label className="text-xs">Weekly off</Label>
+              <Label className="text-xs">সাপ্তাহিক ছুটি</Label>
               <div className="flex flex-wrap gap-1.5">
                 {WEEKDAYS.map((d, i) => (
                   <Button key={d} type="button" size="sm" variant={form.weekly_off.includes(i) ? "default" : "outline"}
@@ -272,14 +272,14 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
                 ))}
               </div>
             </div>
-            {field("Note", "note")}
+            {field("মন্তব্য", "note")}
             {editing !== "new" && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
-                Active (চাকরি ছেড়ে দিলে টিক তুলে দিন)
+                সক্রিয় (চাকরি ছেড়ে দিলে টিক তুলে দিন)
               </label>
             )}
-            <Button className="w-full" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+            <Button className="w-full" onClick={save} disabled={saving}>{saving ? "সেভ হচ্ছে…" : "সেভ করুন"}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -291,33 +291,74 @@ function Employees({ data, openProfile }: { data: Data; openProfile: (id: string
 function AdvanceTab({ data, setPay, openProfile }: { data: Data; setPay: (s: PayState) => void; openProfile: (id: string) => void }) {
   const [month, setMonth] = useState(dhakaToday().slice(0, 7));
   const list = data.payments.filter((p) => p.kind === "advance" && p.pay_date.startsWith(month));
-  const due = data.employees.reduce((s, e) => s + Math.max(0, outstandingAdvance(data.payments, e.id)), 0);
+  const rows = data.employees
+    .map((emp) => {
+      const mine = data.payments.filter((p) => p.employee_id === emp.id);
+      const taken = mine.filter((p) => p.kind === "advance").reduce((s, p) => s + Number(p.amount), 0);
+      const due = outstandingAdvance(data.payments, emp.id);
+      return { emp, taken, cut: taken - due, due, next: advanceSchedule(data.payments, emp.id).due };
+    })
+    .filter((r) => r.taken > 0);
+  const sum = (k: "taken" | "cut" | "due" | "next") => rows.reduce((s, r) => s + r[k], 0);
+  const report = () =>
+    printHtml(
+      "অ্যাডভান্সের রিপোর্ট",
+      tableHtml(["নাম", "মোট নিয়েছে", "কাটা হয়েছে", "বাকি", "পরের বেতনে কাটবে"], [
+        ...rows.map((r) => [r.emp.name, money(r.taken), money(r.cut), money(r.due), money(r.next)]),
+        ["মোট", money(sum("taken")), money(sum("cut")), money(sum("due")), money(sum("next"))],
+      ], [1, 2, 3, 4], true) + signHtml(["প্রস্তুতকারী", "ম্যানেজার", "এমডি"]),
+    );
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <Button className="gap-1.5" onClick={() => setPay({ kind: "advance" })}><Plus className="h-4 w-4" />Give Advance</Button>
-        <div className="w-44"><Label className="text-xs">Month</Label><Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button className="gap-1.5" onClick={() => setPay({ kind: "advance" })}><Plus className="h-4 w-4" />অ্যাডভান্স দিন</Button>
+        <Button variant="outline" className="gap-1.5" onClick={report} disabled={!rows.length}><Printer className="h-4 w-4" />রিপোর্ট দেখুন</Button>
       </div>
       <div className="rounded-xl border bg-card p-3">
         <div className="text-xs text-muted-foreground">মোট বাকি অ্যাডভান্স (সব স্টাফ)</div>
-        <div className="text-2xl font-bold">{money(due)}</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {data.employees.filter((e) => outstandingAdvance(data.payments, e.id) > 0).map((e) => (
-            <Button key={e.id} size="sm" variant="outline" onClick={() => openProfile(e.id)}>{e.name}: {money(outstandingAdvance(data.payments, e.id))}</Button>
-          ))}
+        <div className="text-2xl font-bold">{money(sum("due"))}</div>
+      </div>
+      {rows.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full text-sm text-right">
+            <thead><tr className="border-b text-xs text-muted-foreground"><th className="p-2 text-left">নাম</th><th className="p-2">মোট নিয়েছে</th><th className="p-2">কাটা হয়েছে</th><th className="p-2">বাকি</th><th className="p-2">পরের বেতনে</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.emp.id} className="border-b last:border-0">
+                  <td className="p-2 text-left"><button type="button" className="font-semibold text-left" onClick={() => openProfile(r.emp.id)}>{r.emp.name}</button></td>
+                  <td className="p-2">{money(r.taken)}</td><td className="p-2">{money(r.cut)}</td>
+                  <td className="p-2 font-bold">{money(r.due)}</td><td className="p-2">{money(r.next)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <strong>দেওয়া অ্যাডভান্স</strong>
+        <div className="w-44"><Input type="month" aria-label="মাস" value={month} onChange={(e) => setMonth(e.target.value)} /></div>
       </div>
       <div className="rounded-md border divide-y">
-        {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">No advance this month</p>}
-        {list.map((p) => (
-          <div key={p.id} className="p-2 flex items-center justify-between gap-2 text-sm">
-            <div className="min-w-0">
-              <div className="font-medium break-words">{data.employees.find((e) => e.id === p.employee_id)?.name}</div>
-              <div className="text-xs text-muted-foreground break-words">{p.pay_date} · {SOURCE_LABEL[p.source]} · {p.paid_by_name}{p.note && ` · ${p.note}`}</div>
+        {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">এই মাসে কোনো অ্যাডভান্স নেই</p>}
+        {list.map((p) => {
+          const emp = data.employees.find((e) => e.id === p.employee_id);
+          return (
+            <div key={p.id} className="p-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <div className="min-w-0">
+                <div className="font-medium break-words">{emp?.name}</div>
+                <div className="text-xs text-muted-foreground break-words">
+                  {p.pay_date} · {SOURCE_LABEL[p.source]} · {p.paid_by_name}{p.installment ? ` · কিস্তি ${money(p.installment)}` : ""}{p.note && ` · ${p.note}`}
+                </div>
+              </div>
+              <div className="ml-auto flex items-center gap-1">
+                <b>{money(p.amount)}</b>
+                {emp && <Button size="sm" variant="outline" className="gap-1" onClick={() => printAdvanceReceipt(emp, p, data.payments)}><Printer className="h-3.5 w-3.5" />রসিদ</Button>}
+                <PaymentActions data={data} p={p} setPay={setPay} />
+              </div>
             </div>
-            <div className="flex items-center gap-1 shrink-0"><b>{money(p.amount)}</b><PaymentActions data={data} p={p} setPay={setPay} /></div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

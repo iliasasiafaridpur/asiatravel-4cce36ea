@@ -45,7 +45,8 @@ export const Route = createFileRoute("/accounts")({
 
 const METHODS = [...DUE_RECEIVE_METHODS];
 import { HrPayForm } from "@/components/hr/HrPayForm";
-import { useHrAccess } from "@/lib/hr";
+import { useHrAccess, type Payment } from "@/lib/hr";
+import { HrEditDialog } from "@/components/hr/HrEditDialog";
 
 const EXPENSE_CATEGORIES = ["Office", "Transport", "Food", "Stationery", "Bill", "Salary", "Advance", "Other"];
 const RECEIVERS = ["MD Sir", "Office", "Bank Deposit", "Other"];
@@ -451,11 +452,27 @@ function AccountsPage() {
     }
     setReceived(r.error ? [] : r.data);
     setHandovers(h.error ? [] : h.data);
-    setExpenses(e.error ? [] : e.data);
+    // Salary / advance paid from MD Account: listed here, but it never touches the user's cash.
+    let mdRows: Exp[] = [];
+    if (hasHr) {
+      let q = supabase.from("hr_payments" as never).select("id,kind,pay_date,amount,note,paid_by,created_at,hr_employees(name)").eq("source", "md");
+      if (!seeAll) q = q.eq("paid_by", user.id);
+      if (loadUpto) q = q.lte("pay_date", loadUpto);
+      const { data: md } = await q.order("pay_date", { ascending: false }).limit(1000);
+      if (seq !== reloadSeqRef.current) return;
+      mdRows = ((md ?? []) as unknown as (Payment & { paid_by: string | null; created_at: string; hr_employees: { name: string } | null })[]).map((p) => ({
+        id: p.id, expense_id: "HR", entry_date: p.pay_date, created_at: p.created_at,
+        category: `${p.kind === "salary" ? "Salary" : "Advance"} · MD Account`,
+        purpose: `${p.kind === "salary" ? "Salary" : "Advance"}: ${p.hr_employees?.name ?? ""} (MD Account)`,
+        amount: Number(p.amount), remarks: p.note, spent_by: p.paid_by, linked_source_table: "hr_payments_md", linked_source_id: p.id,
+      }));
+    }
+    setExpenses([...(e.error ? [] : e.data), ...mdRows].sort((a, b) =>
+      String((b as Exp & { created_at?: string }).created_at ?? "").localeCompare(String((a as Exp & { created_at?: string }).created_at ?? ""))));
 
     setSyncing(false);
     setLoading(false);
-  }, [user?.id, seeAll, dateTo, dayTo, latestInput]);
+  }, [user?.id, seeAll, dateTo, dayTo, latestInput, hasHr]);
 
   useEffect(() => {
     void reload(true);
@@ -735,7 +752,8 @@ function AccountsPage() {
   }, [fRecv]);
   const periodHand   = fHand.filter((h) => handoverReducesBalance(h.status)).reduce((s, h) => s + Number(h.amount || 0), 0);
   const expenseHitsBalance = (e: Exp) =>
-    e.linked_source_table === "vendor_ledger" ? vendorExpenseHitsUserBalance(e.category) : true;
+    e.linked_source_table === "hr_payments_md" ? false
+      : e.linked_source_table === "vendor_ledger" ? vendorExpenseHitsUserBalance(e.category) : true;
   const periodExp    = fExp.reduce((s, e) => s + (expenseHitsBalance(e) ? Number(e.amount || 0) : 0), 0);
   // A vendor payment made by a non-cash method (Bank Transfer, MD Sir Deposit,
   // bKash…) does NOT leave the staff's cash drawer — only Cash-method vendor
@@ -927,7 +945,18 @@ function AccountsPage() {
     toast.success("ডিলেট সম্পন্ন");
     await reload(true);
   };
+  const [hrEditId, setHrEditId] = useState<string | null>(null);
+  const hrIdOf = (e?: Exp) => (e?.linked_source_table?.startsWith("hr_payments") ? e.linked_source_id ?? null : null);
   const deleteExp = async (id: string): Promise<void> => {
+    // Salary / advance entries are removed through HR so its safety checks apply.
+    const hrId = hrIdOf(expenses.find((e) => e.id === id));
+    if (hrId) {
+      const res = await supabase.rpc("hr_delete_payment" as never, { _id: hrId } as never);
+      if (res.error) { toast.error(res.error.message); return; }
+      toast.success("ডিলেট সম্পন্ন");
+      void reload(true);
+      return;
+    }
     const { data, error } = await supabase.from("cash_expenses").delete().eq("id", id).select("id").maybeSingle();
     if (error) { toast.error(error.message); return; }
     if (!data) { toast.error("ডিলেট হয়নি — অনুমতি বা রেকর্ড মিলছে না"); return; }
@@ -1693,6 +1722,8 @@ ${partySectionsHtml()}
         </CardContent>
       </Card>
 
+      {hrEditId && <HrEditDialog paymentId={hrEditId} onClose={() => { setHrEditId(null); void reload(true); }} />}
+
       {/* Period summary strip */}
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg border bg-card p-2.5">
@@ -2346,7 +2377,7 @@ ${partySectionsHtml()}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="font-semibold text-sm truncate">{e.purpose || e.category}</p>
+                        <p className={`font-semibold text-sm ${hrIdOf(e) ? "break-words min-w-0" : "truncate"}`}>{e.purpose || e.category}</p>
                         <p className="font-bold text-amber-600 tabular-nums text-sm whitespace-nowrap">− {fmt(Number(e.amount))}</p>
                       </div>
                       <p className="text-xs text-muted-foreground truncate">
@@ -2354,6 +2385,11 @@ ${partySectionsHtml()}
                       </p>
                       {e.remarks && <p className="text-xs text-muted-foreground/80 mt-0.5 truncate">{e.remarks}</p>}
                     </div>
+                    {hasHr && hrIdOf(e) && (
+                      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="বদলান" onClick={() => setHrEditId(hrIdOf(e))}>
+                        <PencilLine className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     <ConfirmDeleteButton allowOwner onConfirm={() => deleteExp(e.id)} description={`খরচ ${e.expense_id} ডিলেট করতে চান?`} />
                   </div>
                 );
