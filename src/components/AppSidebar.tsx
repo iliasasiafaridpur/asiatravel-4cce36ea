@@ -57,7 +57,7 @@ const NAV: NavItem[] = [
   { to: "/vendor-ledger", title: "Vendor Ledger", icon: NotebookText, color: "text-amber-400", bg: "bg-amber-500/15" },
   { to: "/accounts", title: "My Accounts", icon: Wallet, color: "text-yellow-400", bg: "bg-yellow-500/15" },
   { to: "/md-panel", title: "MD Panel", icon: Crown, color: "text-amber-400", bg: "bg-amber-500/15" },
-  { to: "/my-handover", title: "My Cash", icon: HandCoins, color: "text-sky-400", bg: "bg-sky-500/15" },
+  { to: "/my-handover", title: "My Cash Handover", icon: HandCoins, color: "text-sky-400", bg: "bg-sky-500/15" },
   { to: "/hr", title: "HR & Payroll", icon: Users, color: "text-rose-400", bg: "bg-rose-500/15" },
   { to: "/invoice", title: "Invoice", icon: FileText, color: "text-pink-400", bg: "bg-pink-500/15" },
   { to: "/help", title: "Help", icon: BookOpen, color: "text-teal-400", bg: "bg-teal-500/15" },
